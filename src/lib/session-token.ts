@@ -14,8 +14,8 @@ export function getSessionSecret(): string {
   }
 
   if (process.env.NODE_ENV === "production") {
-    console.error(
-      "[SECURITY ALERT] STARSKY_SESSION_SECRET is not set in production environment variables! Using fallback. Please add a secure random STARSKY_SESSION_SECRET in Render Dashboard -> Service -> Environment."
+    throw new Error(
+      "[SECURITY FATAL] STARSKY_SESSION_SECRET must be configured in production environment variables. Fallback secrets are strictly prohibited in production."
     );
   }
 
