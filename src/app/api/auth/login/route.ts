@@ -155,6 +155,10 @@ export async function POST(req: NextRequest) {
     let defaultDashboardUrl = "/dashboard/student";
     if (profile.role === "admin") {
       defaultDashboardUrl = "/admin";
+    } else if (profile.role === "faculty") {
+      defaultDashboardUrl = profile.onboarding_completed
+        ? "/dashboard/faculty"
+        : "/onboarding/faculty";
     } else if (profile.role === "scholar") {
       defaultDashboardUrl = profile.onboarding_completed
         ? "/dashboard/scholar"
@@ -169,11 +173,14 @@ export async function POST(req: NextRequest) {
     if (requestedRedirect) {
       const isTargetingAdmin =
         requestedRedirect.startsWith("/admin") && requestedRedirect !== "/admin/login";
+      const isTargetingFaculty = requestedRedirect.startsWith("/dashboard/faculty");
       const isTargetingScholar = requestedRedirect.startsWith("/dashboard/scholar");
       const isTargetingStudent = requestedRedirect.startsWith("/dashboard/student");
 
       if (isTargetingAdmin) {
         redirectUrl = profile.role === "admin" ? requestedRedirect : defaultDashboardUrl;
+      } else if (isTargetingFaculty) {
+        redirectUrl = profile.role === "faculty" ? requestedRedirect : defaultDashboardUrl;
       } else if (isTargetingScholar) {
         redirectUrl = profile.role === "scholar" ? requestedRedirect : defaultDashboardUrl;
       } else if (isTargetingStudent) {

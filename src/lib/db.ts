@@ -31,6 +31,17 @@ import {
   Testimonial,
   UserSubscription,
   WebsiteSettings,
+  ResearcherVerificationRequest,
+  ResearchPassport,
+  ProjectMilestone,
+  SavedOpportunity,
+  Institution,
+  InstitutionMember,
+  PartnershipEnquiry,
+  KnowledgeCategory,
+  KnowledgeArticle,
+  PlatformReport,
+  SuccessStory,
 } from "@/types/database";
 import { ensureAdminBootstrapped } from "@/lib/admin-bootstrap";
 
@@ -1295,6 +1306,16 @@ function createInitialSeed(): DatabaseStore {
     admin_roles,
     activity_logs,
     notifications,
+    researcher_verifications: [],
+    research_passports: [],
+    project_milestones: [],
+    saved_opportunities: [],
+    institutions: [],
+    institution_members: [],
+    partnership_enquiries: [],
+    knowledge_categories: [],
+    knowledge_articles: [],
+    platform_reports: [],
   };
 }
 
@@ -1639,9 +1660,711 @@ function migrateLegacyStudentProjects(store: DatabaseStore, now: string): boolea
   return mutated;
 }
 
+function ensureUpgradeCollections(store: DatabaseStore, now: string): boolean {
+  let mutated = false;
+
+  if (!Array.isArray(store.researcher_verifications)) {
+    store.researcher_verifications = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.research_passports)) {
+    store.research_passports = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.project_milestones)) {
+    store.project_milestones = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.saved_opportunities)) {
+    store.saved_opportunities = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.institutions)) {
+    store.institutions = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.institution_members)) {
+    store.institution_members = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.partnership_enquiries)) {
+    store.partnership_enquiries = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.knowledge_categories)) {
+    store.knowledge_categories = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.knowledge_articles)) {
+    store.knowledge_articles = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.platform_reports)) {
+    store.platform_reports = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.success_stories)) {
+    store.success_stories = [];
+    mutated = true;
+  }
+
+  // Seed Knowledge Categories if empty
+  if (store.knowledge_categories.length === 0) {
+    const rawCategories: { name: string; slug: string; desc: string; icon: string }[] = [
+      {
+        name: "Artificial Intelligence & Data Science",
+        slug: "ai-data-science",
+        desc: "Frontier research in deep learning, mechanistic interpretability, foundation models, and ethical AI deployment.",
+        icon: "Cpu",
+      },
+      {
+        name: "Life Sciences & Healthcare",
+        slug: "life-sciences-healthcare",
+        desc: "Genomics, computational biology, oncology, neuroimaging, bioinformatics, and translational medicine.",
+        icon: "Activity",
+      },
+      {
+        name: "Physical Sciences & Quantum",
+        slug: "physical-sciences-quantum",
+        desc: "Quantum computing, condensed matter physics, particle astrophysics, and photonics.",
+        icon: "Zap",
+      },
+      {
+        name: "Engineering & Robotics",
+        slug: "engineering-robotics",
+        desc: "Autonomous aerial robotics, cyber-physical systems, neuromorphic computing, and microfluidics.",
+        icon: "Cog",
+      },
+      {
+        name: "Environmental & Climate Science",
+        slug: "environmental-climate-science",
+        desc: "Atmospheric modeling, cryosphere telemetry, carbon sequestration, and hydrology.",
+        icon: "Globe",
+      },
+      {
+        name: "Mathematics & Theoretical Physics",
+        slug: "mathematics-theoretical-physics",
+        desc: "Algebraic geometry, differential equations, string theory, and algorithmic complexity.",
+        icon: "Binary",
+      },
+      {
+        name: "Social Sciences & Policy",
+        slug: "social-sciences-policy",
+        desc: "Computational social science, public policy analysis, economics of education, and demographic dynamics.",
+        icon: "Users",
+      },
+      {
+        name: "Humanities & Digital Archives",
+        slug: "humanities-digital-archives",
+        desc: "Computational linguistics, digital preservation, epigraphy, and cultural heritage analytics.",
+        icon: "BookOpen",
+      },
+      {
+        name: "Law, Ethics & Technology",
+        slug: "law-ethics-technology",
+        desc: "Comparative AI governance, digital rights, intellectual property in neural models, and privacy jurisprudence.",
+        icon: "Shield",
+      },
+      {
+        name: "Business & Computational Economics",
+        slug: "business-computational-economics",
+        desc: "Causal econometrics, algorithmic market design, quantitative finance, and game theory.",
+        icon: "TrendingUp",
+      },
+      {
+        name: "Agricultural & Food Tech",
+        slug: "agricultural-food-tech",
+        desc: "Precision agronomy, UAV hyperspectral crop monitoring, and climate-resilient grain genetics.",
+        icon: "Compass",
+      },
+      {
+        name: "Interdisciplinary Research",
+        slug: "interdisciplinary-research",
+        desc: "Convergent research paradigms crossing traditional institutional boundaries.",
+        icon: "Layers",
+      },
+    ];
+
+    rawCategories.forEach((cat, idx) => {
+      store.knowledge_categories.push({
+        id: `kcat-${cat.slug}`,
+        name: cat.name,
+        slug: cat.slug,
+        description: cat.desc,
+        display_order: idx + 1,
+        icon_name: cat.icon,
+        articles_count: 0,
+        created_at: now,
+      });
+    });
+    mutated = true;
+  }
+
+  // Seed Initial Knowledge Hub Articles if empty
+  if (store.knowledge_articles.length === 0) {
+    const articles: KnowledgeArticle[] = [
+      {
+        id: "art-1",
+        title: "From Undergraduate Curiosity to First-Author NeurIPS: A Roadmap for Student Researchers",
+        slug: "undergraduate-to-first-author-neurips-roadmap",
+        category_id: "kcat-ai-data-science",
+        category_slug: "ai-data-science",
+        excerpt: "An actionable, step-by-step guide on how undergraduate students can structure computational experiments, write reproducible papers, and partner with doctoral mentors.",
+        content: `## Navigating Frontier Machine Learning Research as a Student
+
+Publishing in premier machine learning conferences (such as NeurIPS, ICML, and ICLR) has historically felt out of reach for undergraduate researchers. However, the open-source revolution and doctoral mentorship platforms like STARSKY have dismantled these barriers.
+
+### 1. Developing Experimental Rigor
+Most rejected papers do not fail because of bad ideas; they fail due to irreproducible baselines and uncalibrated metrics.
+- **Pin random seeds** across all PyTorch and JAX runs.
+- **Compute confidence intervals** across at least 5 distinct random initializations.
+- **Log all hyperparameter sweeps** using reproducible configurations.
+
+### 2. Finding and Collaborating with PhD Scholars
+Doctoral candidates are actively seeking focused, dedicated collaborators who can implement baselines, parse datasets, and execute ablations. Be proactive:
+1. Read their most recent publications before reaching out.
+2. Formulate 2-3 specific questions or potential extension ideas.
+3. Commit to realistic, consistent weekly milestones.
+
+### 3. Writing the Manuscript
+Start writing early. Do not leave writing to the final 2 weeks before deadline. A strong paper begins with clear problem formulation, concise mathematical notation, and human-interpretable visualizations.`,
+        author_name: "Ananya Raghavan",
+        author_title: "PhD Fellow, IISc Department of Computational and Data Sciences",
+        reading_time_minutes: 8,
+        tags: ["Machine Learning", "Academic Publishing", "Research Methodology", "NeurIPS"],
+        status: "published",
+        is_featured: true,
+        views_count: 1420,
+        meta_title: "Undergraduate to First-Author NeurIPS Guide | STARSKY Knowledge Hub",
+        meta_description: "A comprehensive roadmap for undergraduate students navigating frontier AI research and doctoral mentorship.",
+        published_at: now,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: "art-2",
+        title: "Demystifying 3D Medical Imaging Biomarkers with Deep Radiomics",
+        slug: "demystifying-3d-medical-imaging-radiomics",
+        category_id: "kcat-life-sciences-healthcare",
+        category_slug: "life-sciences-healthcare",
+        excerpt: "A deep dive into volumetric MRI segmentation, clinical annotation pitfalls, and translating tensor representations to clinical oncology decisions.",
+        content: `## The Convergence of Deep Radiomics and Clinical Practice
+
+Translating computer vision to oncology requires navigating challenges unique to multi-parametric volumetric imaging.
+
+### Volumetric Resolution & Anisotropic Spacing
+Unlike natural 2D images, clinical MRI scans frequently have anisotropic voxel spacing (e.g. 0.5mm x 0.5mm in-plane, but 5.0mm slice thickness). Resampling to isotropic coordinates is an essential preprocessing step.
+
+### MONAI and PyTorch Pipelines
+Using specialized frameworks like MONAI guarantees proper orientation correction (RAS+ coordinates) and preserves metadata such as b-values in diffusion-weighted imaging.`,
+        author_name: "Dr. Meera Krishnan",
+        author_title: "Doctoral Researcher, AIIMS & IIT Delhi Biomedical Center",
+        reading_time_minutes: 10,
+        tags: ["Medical AI", "Neuroimaging", "Radiomics", "MONAI"],
+        status: "published",
+        is_featured: true,
+        views_count: 980,
+        meta_title: "Deep Radiomics & 3D Medical Imaging | STARSKY Knowledge Hub",
+        meta_description: "Clinical guidelines on volumetric MRI segmentation and deep radiomics.",
+        published_at: now,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: "art-3",
+        title: "Governing Generative AI: Comparative Analysis of the EU AI Act and DPDP Frameworks",
+        slug: "governing-generative-ai-comparative-analysis",
+        category_id: "kcat-law-ethics-technology",
+        category_slug: "law-ethics-technology",
+        excerpt: "Critical legal jurisprudence on foundational model copyright, algorithmic transparency, and training data compliance across global jurisdictions.",
+        content: `## The Shifting Landscape of Algorithmic Governance
+
+As large multimodal models penetrate critical societal infrastructure, legal frameworks are racing to enforce accountability without stifling fundamental scientific research.
+
+### High-Risk Classification
+Under the EU AI Act, general-purpose AI models with systemic risk face stringent requirements regarding watermarking, energy consumption auditing, and adversarial red-teaming.
+
+### Implications for Academic Researchers
+Research exemptions remain pivotal. Academic researchers exploring alignment and safety vulnerabilities must understand the boundaries of sanctioned disclosure.`,
+        author_name: "Arjun Chatterjee",
+        author_title: "Doctoral Fellow, National Law School of India University",
+        reading_time_minutes: 12,
+        tags: ["AI Governance", "Technology Law", "Data Privacy", "Copyright"],
+        status: "published",
+        is_featured: false,
+        views_count: 670,
+        meta_title: "Comparative AI Governance | STARSKY Knowledge Hub",
+        meta_description: "Comparative legal analysis of generative AI regulation.",
+        published_at: now,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: "art-4",
+        title: "Tensor Networks for Quantum Simulation on NISQ Hardware",
+        slug: "tensor-networks-quantum-simulation-nisq",
+        category_id: "kcat-physical-sciences-quantum",
+        category_slug: "physical-sciences-quantum",
+        excerpt: "How matrix product states and PEPS allow researchers to benchmark noisy intermediate-scale quantum devices against classical supercomputers.",
+        content: `## Taming the Exponential Hilbert Space
+
+Simulating quantum many-body systems on classical hardware faces the curse of dimensionality: an N-qubit state space scales as 2^N. Tensor networks provide a structured compression paradigm based on entanglement entropy area laws.
+
+### Matrix Product States (MPS)
+For 1D quantum spin chains with short-range interactions, the entanglement entropy of a subsystem scales with its boundary rather than its volume, making MPS representations exact up to small truncation errors.`,
+        author_name: "Kabir Sen",
+        author_title: "Doctoral Fellow, TIFR Mumbai Condensed Matter Physics",
+        reading_time_minutes: 14,
+        tags: ["Quantum Information", "Tensor Networks", "NISQ", "Physics"],
+        status: "published",
+        is_featured: false,
+        views_count: 530,
+        meta_title: "Tensor Networks for Quantum Simulation | STARSKY Knowledge Hub",
+        meta_description: "Matrix product states and quantum many-body simulation techniques.",
+        published_at: now,
+        created_at: now,
+        updated_at: now,
+      },
+    ];
+
+    store.knowledge_articles.push(...articles);
+
+    for (const cat of store.knowledge_categories) {
+      cat.articles_count = store.knowledge_articles.filter(
+        (a) => a.category_id === cat.id || a.category_slug === cat.slug
+      ).length;
+    }
+    mutated = true;
+  }
+
+  // Seed Premier Institutions if empty
+  if (store.institutions.length === 0) {
+    const premierInstitutions: Institution[] = [
+      {
+        id: "inst-iisc",
+        name: "Indian Institute of Science (IISc)",
+        slug: "iisc-bengaluru",
+        code: "IISC",
+        type: "University",
+        country: "India",
+        state: "Karnataka",
+        city: "Bengaluru",
+        website_url: "https://iisc.ac.in",
+        domain_email_suffix: "iisc.ac.in",
+        accreditation: "Institute of Eminence (IoE), NAAC A++",
+        verification_status: "verified",
+        tier: "Platinum",
+        contact_person_name: "Prof. Ananth Ramaswamy",
+        contact_person_email: "dean.research@iisc.ac.in",
+        contact_person_phone: "+91 80 2293 2004",
+        departments: [
+          "Computational and Data Sciences",
+          "Electrical Communication Engineering",
+          "Centre for Nano Science and Engineering",
+          "Molecular Reproduction, Development and Genetics",
+        ],
+        active_scholars_count: 24,
+        active_internships_count: 8,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: "inst-iitb",
+        name: "Indian Institute of Technology Bombay (IITB)",
+        slug: "iit-bombay",
+        code: "IITB",
+        type: "University",
+        country: "India",
+        state: "Maharashtra",
+        city: "Mumbai",
+        website_url: "https://iitb.ac.in",
+        domain_email_suffix: "iitb.ac.in",
+        accreditation: "Institute of Eminence (IoE)",
+        verification_status: "verified",
+        tier: "Platinum",
+        contact_person_name: "Prof. Milind Atrey",
+        contact_person_email: "dean.rnd@iitb.ac.in",
+        contact_person_phone: "+91 22 2576 7030",
+        departments: [
+          "Computer Science & Engineering",
+          "Aerospace Engineering",
+          "Centre for Machine Intelligence and Data Science",
+          "Chemical Engineering",
+        ],
+        active_scholars_count: 18,
+        active_internships_count: 6,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: "inst-tifr",
+        name: "Tata Institute of Fundamental Research (TIFR)",
+        slug: "tifr-mumbai",
+        code: "TIFR",
+        type: "Research Institute",
+        country: "India",
+        state: "Maharashtra",
+        city: "Mumbai",
+        website_url: "https://tifr.res.in",
+        domain_email_suffix: "tifr.res.in",
+        accreditation: "Deemed University, DAE Autonomous",
+        verification_status: "verified",
+        tier: "Gold",
+        contact_person_name: "Prof. S. Bhattacharya",
+        contact_person_email: "academics@tifr.res.in",
+        contact_person_phone: "+91 22 2278 2000",
+        departments: [
+          "School of Natural Sciences",
+          "Department of Condensed Matter Physics",
+          "School of Technology & Computer Science",
+        ],
+        active_scholars_count: 12,
+        active_internships_count: 4,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: "inst-aiims",
+        name: "All India Institute of Medical Sciences (AIIMS)",
+        slug: "aiims-new-delhi",
+        code: "AIIMS",
+        type: "Research Institute",
+        country: "India",
+        state: "Delhi",
+        city: "New Delhi",
+        website_url: "https://aiims.edu",
+        domain_email_suffix: "aiims.edu",
+        accreditation: "Institute of National Importance",
+        verification_status: "verified",
+        tier: "Platinum",
+        contact_person_name: "Dr. Rama Kant",
+        contact_person_email: "research@aiims.edu",
+        contact_person_phone: "+91 11 2658 8500",
+        departments: [
+          "Department of Radiodiagnosis",
+          "Department of Pharmacology & Clinical Research",
+          "Department of Pathology & Genomics",
+        ],
+        active_scholars_count: 15,
+        active_internships_count: 5,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: "inst-nlsiu",
+        name: "National Law School of India University (NLSIU)",
+        slug: "nlsiu-bengaluru",
+        code: "NLSIU",
+        type: "University",
+        country: "India",
+        state: "Karnataka",
+        city: "Bengaluru",
+        website_url: "https://nls.ac.in",
+        domain_email_suffix: "nls.ac.in",
+        accreditation: "National Law University, NIRF Law #1",
+        verification_status: "verified",
+        tier: "Gold",
+        contact_person_name: "Prof. Sudhir Krishnaswamy",
+        contact_person_email: "registrar@nls.ac.in",
+        contact_person_phone: "+91 80 2321 3160",
+        departments: [
+          "Centre for Intellectual Property Research and Advocacy",
+          "Centre for Cyber Laws and Digital Forensics",
+        ],
+        active_scholars_count: 9,
+        active_internships_count: 3,
+        created_at: now,
+        updated_at: now,
+      },
+    ];
+
+    store.institutions.push(...premierInstitutions);
+    mutated = true;
+  }
+
+  // Ensure verified badges and category records for scholars
+  for (const scholar of store.phd_scholar_profiles) {
+    if (!scholar.verified_badges || scholar.verified_badges.length === 0) {
+      scholar.verified_badges = [
+        "Identity Verified",
+        "Institutional Affiliation",
+        "Doctoral Candidacy",
+        "Academic Qualifications",
+        "Research Record",
+      ];
+      mutated = true;
+    }
+    if (!scholar.verification_categories) {
+      scholar.verification_categories = {
+        identity: { status: "Verified", reviewed_at: now, reviewed_by: "usr-admin-1", notes: "National ID / Passport verified" },
+        qualification: { status: "Verified", reviewed_at: now, reviewed_by: "usr-admin-1", notes: "Master's degree transcript verified" },
+        institution: { status: "Verified", reviewed_at: now, reviewed_by: "usr-admin-1", notes: "Institutional domain email & faculty endorsement verified" },
+        phd_status: { status: "Verified", reviewed_at: now, reviewed_by: "usr-admin-1", notes: "Doctoral registration certificate verified" },
+        research_profile: { status: "Verified", reviewed_at: now, reviewed_by: "usr-admin-1", notes: "ORCID & Google Scholar records cross-referenced" },
+      };
+      mutated = true;
+    }
+
+    if (!scholar.institution_id) {
+      if (scholar.university_institution.toLowerCase().includes("iisc")) scholar.institution_id = "inst-iisc";
+      else if (scholar.university_institution.toLowerCase().includes("iit")) scholar.institution_id = "inst-iitb";
+      else if (scholar.university_institution.toLowerCase().includes("tifr")) scholar.institution_id = "inst-tifr";
+      else if (scholar.university_institution.toLowerCase().includes("aiims")) scholar.institution_id = "inst-aiims";
+      else if (scholar.university_institution.toLowerCase().includes("nls")) scholar.institution_id = "inst-nlsiu";
+      if (scholar.institution_id) mutated = true;
+    }
+  }
+
+  // Seed sample Researcher Verification Requests if empty
+  if (store.researcher_verifications.length === 0) {
+    const verifiedScholars = store.phd_scholar_profiles.slice(0, 3);
+    for (const sc of verifiedScholars) {
+      store.researcher_verifications.push(
+        {
+          id: `vreq-${sc.id}-inst`,
+          scholar_profile_id: sc.id,
+          profile_id: sc.profile_id,
+          category: "institution",
+          document_type: "Institutional ID Card",
+          document_name: "Institute_ID_Card.pdf",
+          document_url: "/sample-documents/institution-id-sample.pdf",
+          document_number: "INST-2024-DOC",
+          notes: "Official institutional identification endorsed by academic registrar.",
+          status: "Verified",
+          admin_feedback: "Verified against institutional registry.",
+          reviewed_by: "usr-admin-1",
+          reviewed_at: now,
+          created_at: sc.created_at || now,
+          updated_at: now,
+        },
+        {
+          id: `vreq-${sc.id}-phd`,
+          scholar_profile_id: sc.id,
+          profile_id: sc.profile_id,
+          category: "phd_status",
+          document_type: "Doctoral Candidacy Letter",
+          document_name: "PhD_Registration_Certificate.pdf",
+          document_url: "/sample-documents/phd-candidacy-sample.pdf",
+          document_number: "PHD-REG-9912",
+          notes: "Formal doctoral admission and registration letter.",
+          status: "Verified",
+          admin_feedback: "Candidacy confirmed.",
+          reviewed_by: "usr-admin-1",
+          reviewed_at: now,
+          created_at: sc.created_at || now,
+          updated_at: now,
+        }
+      );
+    }
+    mutated = true;
+  }
+
+  // Ensure Research Passports exist for key profiles
+  if (store.research_passports.length === 0) {
+    const scholar1 = store.phd_scholar_profiles.find((s) => s.id === "sch-1");
+    if (scholar1) {
+      store.research_passports.push({
+        id: "pass-sch-1",
+        profile_id: scholar1.profile_id,
+        slug: "ananya-raghavan",
+        headline: "Doctoral Researcher in Machine Learning & Mechanistic Interpretability | IISc Bengaluru",
+        bio: scholar1.biography,
+        research_domains: ["Engineering", "Science", "Artificial Intelligence"],
+        skills: scholar1.technical_skills,
+        primary_affiliation: scholar1.university_institution,
+        orcid: scholar1.orcid_id,
+        google_scholar_id: scholar1.google_scholar_url,
+        visibility: "public",
+        verified_status: "fully_verified",
+        experiences: [
+          {
+            id: "exp-1",
+            role: "Doctoral Fellow & Research Lead",
+            organization: "Indian Institute of Science (IISc), Bengaluru",
+            department: "Computational and Data Sciences",
+            start_date: "2022-08-01",
+            current: true,
+            description: "Directing experiments on concept bottlenecks and sparse activations in large transformer vision-language architectures.",
+          },
+          {
+            id: "exp-2",
+            role: "Research Intern",
+            organization: "Microsoft Research India",
+            department: "Applied Sciences Group",
+            start_date: "2021-05-01",
+            end_date: "2021-11-30",
+            current: false,
+            description: "Constructed low-latency neural tokenizers for multilingual document understanding.",
+          },
+        ],
+        publications: [
+          {
+            id: "ppub-1",
+            title: "Sparse Concept Bottlenecks for Verifiable Multimodal Scientific Reasoning",
+            venue: "NeurIPS 2025",
+            year: 2025,
+            doi: "10.5555/neurips.2025.0192",
+            citations_count: 42,
+          },
+          {
+            id: "ppub-2",
+            title: "Equivariant Graph Transformers for Molecular Property Prediction",
+            venue: "ICML 2024 Workshop",
+            year: 2024,
+            doi: "10.5555/icml.2024.0881",
+            citations_count: 28,
+          },
+        ],
+        achievements: [
+          {
+            id: "ach-1",
+            title: "Prime Minister's Research Fellowship (PMRF)",
+            issuer: "Ministry of Education, Government of India",
+            year: 2022,
+            description: "Awarded top national fellowship for high-impact doctoral research in AI and computing systems.",
+          },
+          {
+            id: "ach-2",
+            title: "Best Graduate Student Paper Award",
+            issuer: "Indian Institute of Science",
+            year: 2025,
+            description: "Honored for breakthrough research in mechanistic model interpretability.",
+          },
+        ],
+        metrics: {
+          collaborations_count: 14,
+          projects_completed: 6,
+          mentorship_hours: 180,
+          endorsements_count: 36,
+        },
+        created_at: now,
+        updated_at: now,
+      });
+      mutated = true;
+    }
+
+    const student1 = store.student_profiles.find((s) => s.id === "stu-1");
+    if (student1) {
+      store.research_passports.push({
+        id: "pass-stu-1",
+        profile_id: student1.profile_id,
+        slug: "aarav-sharma",
+        headline: "Undergraduate Researcher in Computer Vision & Neural Systems | NITK Surathkal",
+        bio: student1.bio || "Motivated undergraduate researcher focused on multimodal learning, transformer circuit analysis, and scalable PyTorch implementations.",
+        research_domains: ["Engineering", "Artificial Intelligence"],
+        skills: student1.skills,
+        primary_affiliation: student1.college_university,
+        visibility: "public",
+        verified_status: "partially_verified",
+        experiences: [
+          {
+            id: "exp-stu-1",
+            role: "Undergraduate Research Assistant",
+            organization: "NITK Surathkal Systems & Signal Lab",
+            department: "Computer Science",
+            start_date: "2024-01-15",
+            current: true,
+            description: "Trained Vision Transformer baselines and authored reproducible PyTorch evaluation benchmarks.",
+          },
+        ],
+        publications: [],
+        achievements: [
+          {
+            id: "ach-stu-1",
+            title: "National Smart India Hackathon Finalist",
+            issuer: "AICTE & MoE",
+            year: 2024,
+            description: "Built automated disaster response satellite image segmentation pipeline.",
+          },
+        ],
+        metrics: {
+          collaborations_count: 3,
+          projects_completed: 4,
+          mentorship_hours: 45,
+          endorsements_count: 8,
+        },
+        created_at: now,
+        updated_at: now,
+      });
+      mutated = true;
+    }
+  }
+
+  // Ensure sample project milestones for active applications
+  if (store.project_milestones.length === 0) {
+    const app1 = store.internship_applications.find((a) => a.id === "app-1");
+    if (app1) {
+      store.project_milestones.push(
+        {
+          id: "mile-1",
+          application_id: app1.id,
+          internship_id: app1.internship_id,
+          student_profile_id: app1.student_profile_id,
+          scholar_profile_id: app1.scholar_profile_id,
+          title: "Literature Review & Benchmark Reproduction",
+          description: "Complete replication of baseline vision transformer attention attribution on ImageNet-1K.",
+          due_date: new Date(Date.now() + 86400000 * 14).toISOString(),
+          status: "in_progress",
+          deliverable_notes: "Completed setup of PyTorch environment and confirmed checkpoint reproduction.",
+          created_at: now,
+          updated_at: now,
+        },
+        {
+          id: "mile-2",
+          application_id: app1.id,
+          internship_id: app1.internship_id,
+          student_profile_id: app1.student_profile_id,
+          scholar_profile_id: app1.scholar_profile_id,
+          title: "Sparse Activation Patching Implementation",
+          description: "Author modular PyTorch activation hooks to extract and intervene on intermediate residual stream features.",
+          due_date: new Date(Date.now() + 86400000 * 30).toISOString(),
+          status: "pending",
+          created_at: now,
+          updated_at: now,
+        }
+      );
+      mutated = true;
+    }
+  }
+
+  // Ensure opportunities have opportunity_type and is_paid defaults
+  for (const int of store.internships) {
+    if (!int.opportunity_type) {
+      int.opportunity_type = "Research Internship";
+      mutated = true;
+    }
+    if (int.is_paid === undefined) {
+      int.is_paid = !int.stipend.toLowerCase().includes("unpaid") && !int.stipend.toLowerCase().includes("academic credit");
+      mutated = true;
+    }
+    if (!int.objectives || int.objectives.length === 0) {
+      int.objectives = [
+        "Rigorous formulation of research hypothesis",
+        "Implementation and benchmarking of baseline architectures",
+        "Preparation of co-authored findings for conference submission",
+      ];
+      mutated = true;
+    }
+    if (!int.deliverables || int.deliverables.length === 0) {
+      int.deliverables = [
+        "Well-documented code repository and reproducible environment files",
+        "Weekly experimental logs and ablation study metrics",
+        "Final manuscript draft or technical report",
+      ];
+      mutated = true;
+    }
+  }
+
+  return mutated;
+}
+
 function ensureDbMigrations(store: DatabaseStore): DatabaseStore {
   const now = new Date().toISOString();
   let mutated = false;
+
+  if (ensureUpgradeCollections(store, now)) {
+    mutated = true;
+  }
 
   if (!Array.isArray(store.subscription_plans) || store.subscription_plans.length === 0) {
     store.subscription_plans = createDefaultSubscriptionPlans(now);
@@ -1764,21 +2487,48 @@ export function writeDb(store: DatabaseStore): void {
 
 export function createNotification(
   store: DatabaseStore,
-  params: {
-    recipient_profile_id: string;
-    title: string;
-    message: string;
-    type?: "info" | "success" | "warning" | "error";
-    link_url?: string;
-  }
+  paramsOrRecipient:
+    | {
+        recipient_profile_id: string;
+        title: string;
+        message: string;
+        type?: "info" | "success" | "warning" | "error";
+        link_url?: string;
+      }
+    | string,
+  titleArg?: string,
+  messageArg?: string,
+  typeArg?: "info" | "success" | "warning" | "error",
+  linkUrlArg?: string
 ): NotificationItem {
+  store.notifications = store.notifications || [];
+  let recipient = "";
+  let title = "";
+  let message = "";
+  let type: "info" | "success" | "warning" | "error" = "info";
+  let link_url: string | undefined = undefined;
+
+  if (typeof paramsOrRecipient === "object") {
+    recipient = paramsOrRecipient.recipient_profile_id;
+    title = paramsOrRecipient.title;
+    message = paramsOrRecipient.message;
+    type = paramsOrRecipient.type || "info";
+    link_url = paramsOrRecipient.link_url;
+  } else {
+    recipient = paramsOrRecipient;
+    title = titleArg || "";
+    message = messageArg || "";
+    type = typeArg || "info";
+    link_url = linkUrlArg;
+  }
+
   const item: NotificationItem = {
     id: `notif-${crypto.randomUUID().slice(0, 8)}`,
-    recipient_profile_id: params.recipient_profile_id,
-    title: params.title,
-    message: params.message,
-    type: params.type || "info",
-    link_url: params.link_url,
+    recipient_profile_id: recipient,
+    title,
+    message,
+    type,
+    link_url,
     is_read: false,
     created_at: new Date().toISOString(),
   };
@@ -1788,25 +2538,61 @@ export function createNotification(
 
 export function logActivity(
   store: DatabaseStore,
-  params: {
-    actor_profile_id?: string;
-    actor_name: string;
-    actor_role: AccountRole | "system" | "visitor";
-    action: string;
-    entity_type: string;
-    entity_id?: string;
-    details: string;
-  }
+  paramsOrActorId:
+    | {
+        actor_profile_id?: string;
+        actor_name: string;
+        actor_role: AccountRole | "system" | "visitor";
+        action: string;
+        entity_type: string;
+        entity_id?: string;
+        details: string;
+      }
+    | string
+    | undefined,
+  actorNameArg?: string,
+  actorRoleArg?: AccountRole | "system" | "visitor",
+  actionArg?: string,
+  entityTypeArg?: string,
+  entityIdArg?: string,
+  detailsArg?: string
 ): ActivityLog {
+  store.activity_logs = store.activity_logs || [];
+  let actor_profile_id: string | undefined = undefined;
+  let actor_name = "";
+  let actor_role: AccountRole | "system" | "visitor" = "system";
+  let action = "";
+  let entity_type = "";
+  let entity_id: string | undefined = undefined;
+  let details = "";
+
+  if (typeof paramsOrActorId === "object" && paramsOrActorId !== null) {
+    actor_profile_id = paramsOrActorId.actor_profile_id;
+    actor_name = paramsOrActorId.actor_name;
+    actor_role = paramsOrActorId.actor_role;
+    action = paramsOrActorId.action;
+    entity_type = paramsOrActorId.entity_type;
+    entity_id = paramsOrActorId.entity_id;
+    details = paramsOrActorId.details;
+  } else {
+    actor_profile_id = paramsOrActorId;
+    actor_name = actorNameArg || "System";
+    actor_role = actorRoleArg || "system";
+    action = actionArg || "";
+    entity_type = entityTypeArg || "";
+    entity_id = entityIdArg;
+    details = detailsArg || "";
+  }
+
   const entry: ActivityLog = {
     id: `log-${crypto.randomUUID().slice(0, 8)}`,
-    actor_profile_id: params.actor_profile_id,
-    actor_name: params.actor_name,
-    actor_role: params.actor_role,
-    action: params.action,
-    entity_type: params.entity_type,
-    entity_id: params.entity_id,
-    details: params.details,
+    actor_profile_id,
+    actor_name,
+    actor_role,
+    action,
+    entity_type,
+    entity_id,
+    details,
     created_at: new Date().toISOString(),
   };
   store.activity_logs.unshift(entry);
@@ -2038,4 +2824,90 @@ export function sanitizeProfile(profile: Profile): Omit<Profile, "password_hash"
   void _unused;
   return safe;
 }
+
+export function getResearchPassport(idOrSlugOrProfileId: string): ResearchPassport | null {
+  const db = readDb();
+  return (
+    db.research_passports.find(
+      (p) =>
+        p.id === idOrSlugOrProfileId ||
+        p.slug === idOrSlugOrProfileId ||
+        p.profile_id === idOrSlugOrProfileId
+    ) || null
+  );
+}
+
+export function getResearcherVerifications(scholarProfileId?: string): ResearcherVerificationRequest[] {
+  const db = readDb();
+  if (scholarProfileId) {
+    return db.researcher_verifications.filter(
+      (v) => v.scholar_profile_id === scholarProfileId || v.profile_id === scholarProfileId
+    );
+  }
+  return db.researcher_verifications;
+}
+
+export function getProjectMilestones(applicationId?: string): ProjectMilestone[] {
+  const db = readDb();
+  if (applicationId) {
+    return db.project_milestones.filter((m) => m.application_id === applicationId);
+  }
+  return db.project_milestones;
+}
+
+export function getInstitutions(): Institution[] {
+  const db = readDb();
+  return db.institutions;
+}
+
+export function getInstitutionBySlug(slug: string): Institution | null {
+  const db = readDb();
+  return db.institutions.find((i) => i.slug === slug || i.id === slug) || null;
+}
+
+export function getKnowledgeCategories(): KnowledgeCategory[] {
+  const db = readDb();
+  return db.knowledge_categories.sort((a, b) => a.display_order - b.display_order);
+}
+
+export function getKnowledgeArticles(categorySlug?: string, featuredOnly?: boolean): KnowledgeArticle[] {
+  const db = readDb();
+  let list = db.knowledge_articles.filter((a) => a.status === "published");
+  if (categorySlug && categorySlug !== "all") {
+    list = list.filter((a) => a.category_slug === categorySlug);
+  }
+  if (featuredOnly) {
+    list = list.filter((a) => a.is_featured);
+  }
+  return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+}
+
+export function getKnowledgeArticleBySlug(slug: string): KnowledgeArticle | null {
+  const db = readDb();
+  return (
+    db.knowledge_articles.find(
+      (a) => (a.slug === slug || a.id === slug) && a.status === "published"
+    ) || null
+  );
+}
+
+export function getSuccessStories(onlyPublished = true, featuredOnly = false): SuccessStory[] {
+  const db = readDb();
+  let list = db.success_stories || [];
+  if (onlyPublished) {
+    list = list.filter((s) => s.status === "published");
+  }
+  if (featuredOnly) {
+    list = list.filter((s) => s.is_featured);
+  }
+  return list.sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+}
+
+export function getSuccessStoryBySlug(slug: string): SuccessStory | null {
+  const db = readDb();
+  const list = db.success_stories || [];
+  return list.find((s) => (s.slug === slug || s.id === slug) && s.status === "published") || null;
+}
+
+
 

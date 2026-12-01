@@ -2,15 +2,20 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
   Activity,
   Award,
   BookOpen,
   Briefcase,
+  Building2,
   CheckCircle2,
+  Clock,
   Compass,
   Crown,
+  Download,
   Edit3,
+  ExternalLink,
   FileText,
   Globe,
   GraduationCap,
@@ -28,6 +33,7 @@ import {
   ShieldCheck,
   Star,
   Trash2,
+  Trophy,
   Users,
   X,
 } from "lucide-react";
@@ -52,17 +58,33 @@ import {
   Testimonial,
   UserSubscription,
   WebsiteSettings,
+  ResearcherVerificationRequest,
+  ResearchPassport,
+  ProjectMilestone,
+  Institution,
+  PartnershipEnquiry,
+  KnowledgeCategory,
+  KnowledgeArticle,
+  PlatformReport,
+  SuccessStory,
 } from "@/types/database";
 
 type AdminSection =
   | "dashboard"
-  | "students"
+  | "verifications"
   | "scholars"
-  | "premium"
+  | "students"
   | "internships"
   | "applications"
+  | "institutions"
+  | "enquiries"
+  | "passports"
+  | "milestones"
+  | "success_stories"
+  | "knowledge_hub"
   | "domains"
   | "specializations"
+  | "premium"
   | "home_cms"
   | "about_cms"
   | "careers"
@@ -89,6 +111,11 @@ interface AdminPayload {
     unreadContactMessages: number;
     premiumMembersCount?: number;
     pendingSubscriptionsCount?: number;
+    totalVerificationsPending?: number;
+    totalInstitutions?: number;
+    totalEnquiries?: number;
+    totalArticles?: number;
+    totalMilestones?: number;
   };
   students: Array<{
     profile: Profile;
@@ -115,6 +142,15 @@ interface AdminPayload {
     adminRole?: AdminRoleRecord;
   }>;
   activityLogs: ActivityLog[];
+  researcherVerifications?: ResearcherVerificationRequest[];
+  researchPassports?: ResearchPassport[];
+  projectMilestones?: ProjectMilestone[];
+  institutions?: Institution[];
+  partnershipEnquiries?: PartnershipEnquiry[];
+  knowledgeCategories?: KnowledgeCategory[];
+  knowledgeArticles?: KnowledgeArticle[];
+  platformReports?: PlatformReport[];
+  successStories?: SuccessStory[];
 }
 
 function AdminPanelContent() {
@@ -209,6 +245,12 @@ function AdminPanelContent() {
   const [editPlanDays, setEditPlanDays] = useState(30);
   const [editPlanDesc, setEditPlanDesc] = useState("");
 
+  // Success Stories State
+  const [storyModalOpen, setStoryModalOpen] = useState(false);
+  const [editingStory, setEditingStory] = useState<Partial<SuccessStory> | null>(null);
+  const [storySearch, setStorySearch] = useState("");
+  const [storyStatusFilter, setStoryStatusFilter] = useState<string>("all");
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
@@ -264,6 +306,88 @@ function AdminPanelContent() {
     return true;
   };
 
+  const handleOpenCreateStory = () => {
+    setEditingStory({
+      title: "",
+      slug: "",
+      person_name: "",
+      person_role: "Student Collaborator",
+      academic_domain: "Engineering & Computer Science",
+      institution_name: "",
+      summary: "",
+      full_story: "",
+      achievement: "",
+      image_url: "",
+      status: "published",
+      is_featured: false,
+      display_order: ((data?.successStories || []).length + 1),
+    });
+    setStoryModalOpen(true);
+  };
+
+  const handleOpenEditStory = (story: SuccessStory) => {
+    setEditingStory({ ...story });
+    setStoryModalOpen(true);
+  };
+
+  const handleSaveStory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStory) return;
+    const isEdit = Boolean(editingStory.id);
+    const ok = await callAdminAction(
+      "save_success_story",
+      editingStory as Record<string, unknown>,
+      isEdit ? "Success story updated successfully!" : "Success story published successfully!"
+    );
+    if (ok) setStoryModalOpen(false);
+  };
+
+  const handleDeleteStory = async (id: string, title: string) => {
+    if (window.confirm(`Are you sure you want to permanently delete "${title}"?`)) {
+      await callAdminAction("delete_success_story", { id }, "Success story deleted.");
+    }
+  };
+
+  const handleToggleStoryStatus = async (id: string, currentStatus: string) => {
+    const nextStatus = currentStatus === "published" ? "draft" : "published";
+    await callAdminAction("toggle_story_status", { id, status: nextStatus }, `Story status changed to ${nextStatus}.`);
+  };
+
+  const handleToggleFeaturedStory = async (story: SuccessStory) => {
+    await callAdminAction(
+      "save_success_story",
+      { id: story.id, is_featured: !story.is_featured },
+      `Story ${!story.is_featured ? "featured on homepage" : "unfeatured"}.`
+    );
+  };
+
+  const handleModerateVerification = async (
+    verificationId: string,
+    action: "approve" | "reject" | "request_info",
+    adminFeedback = ""
+  ) => {
+    try {
+      const res = await fetch("/api/admin/verifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          verification_id: verificationId,
+          action,
+          admin_feedback: adminFeedback,
+        }),
+      });
+      const resJson = await res.json();
+      if (!res.ok || !resJson.success) {
+        alert(resJson.error || "Failed to moderate verification.");
+        return;
+      }
+      showToast(`Verification request ${action}d successfully.`);
+      await fetchAdminData();
+    } catch {
+      alert("Network error.");
+    }
+  };
+
   if (authLoading || loading || !data || !cmsSettings) {
     return (
       <div className="p-16 text-center text-sm text-[#666666]">
@@ -274,30 +398,29 @@ function AdminPanelContent() {
 
   const sidebarItems: Array<{ id: AdminSection; label: string; icon: React.ReactNode }> = [
     { id: "dashboard", label: "1. Dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: "students", label: "2. Students", icon: <Users className="w-4 h-4" /> },
-    { id: "scholars", label: "3. PhD Scholars", icon: <GraduationCap className="w-4 h-4" /> },
-    {
-      id: "premium",
-      label: "4. Premium Management",
-      icon: <Crown className="w-4 h-4" />,
-    },
-    {
-      id: "internships",
-      label: "5. Internship Management",
-      icon: <BookOpen className="w-4 h-4" />,
-    },
+    { id: "verifications", label: "2. Trust & Verifications", icon: <ShieldCheck className="w-4 h-4" /> },
+    { id: "scholars", label: "3. PhD Scholars & Faculty", icon: <GraduationCap className="w-4 h-4" /> },
+    { id: "students", label: "4. Students", icon: <Users className="w-4 h-4" /> },
+    { id: "internships", label: "5. Opportunities", icon: <BookOpen className="w-4 h-4" /> },
     { id: "applications", label: "6. Applications", icon: <FileText className="w-4 h-4" /> },
-    { id: "domains", label: "7. Academic Domains", icon: <Compass className="w-4 h-4" /> },
-    { id: "specializations", label: "8. Specializations", icon: <Layers className="w-4 h-4" /> },
-    { id: "home_cms", label: "9. Home Page Management", icon: <Home className="w-4 h-4" /> },
-    { id: "about_cms", label: "10. About Us Management", icon: <Info className="w-4 h-4" /> },
-    { id: "careers", label: "11. Careers Management", icon: <Briefcase className="w-4 h-4" /> },
-    { id: "messages", label: "12. Contact Messages", icon: <Mail className="w-4 h-4" /> },
-    { id: "testimonials", label: "13. Testimonials", icon: <Star className="w-4 h-4" /> },
-    { id: "announcements", label: "14. Announcements", icon: <Megaphone className="w-4 h-4" /> },
-    { id: "settings", label: "15. Website Settings", icon: <Settings className="w-4 h-4" /> },
-    { id: "admins", label: "16. Admin Management", icon: <ShieldCheck className="w-4 h-4" /> },
-    { id: "logs", label: "17. Activity Logs", icon: <Activity className="w-4 h-4" /> },
+    { id: "institutions", label: "7. Institutional Partners", icon: <Building2 className="w-4 h-4" /> },
+    { id: "enquiries", label: "8. Partnership Enquiries", icon: <Mail className="w-4 h-4" /> },
+    { id: "passports", label: "9. Research Passports", icon: <Award className="w-4 h-4" /> },
+    { id: "milestones", label: "10. Project Milestones", icon: <CheckCircle2 className="w-4 h-4" /> },
+    { id: "success_stories", label: "11. Success Stories CMS", icon: <Trophy className="w-4 h-4" /> },
+    { id: "knowledge_hub", label: "12. Knowledge Hub CMS", icon: <Edit3 className="w-4 h-4" /> },
+    { id: "domains", label: "12. Academic Domains", icon: <Compass className="w-4 h-4" /> },
+    { id: "specializations", label: "13. Specializations", icon: <Layers className="w-4 h-4" /> },
+    { id: "premium", label: "14. Premium Subscriptions", icon: <Crown className="w-4 h-4" /> },
+    { id: "home_cms", label: "15. Home Page CMS", icon: <Home className="w-4 h-4" /> },
+    { id: "about_cms", label: "16. About Us CMS", icon: <Info className="w-4 h-4" /> },
+    { id: "careers", label: "17. Careers", icon: <Briefcase className="w-4 h-4" /> },
+    { id: "messages", label: "18. Contact Messages", icon: <Mail className="w-4 h-4" /> },
+    { id: "testimonials", label: "19. Testimonials", icon: <Star className="w-4 h-4" /> },
+    { id: "announcements", label: "20. Announcements", icon: <Megaphone className="w-4 h-4" /> },
+    { id: "settings", label: "21. System Settings", icon: <Settings className="w-4 h-4" /> },
+    { id: "admins", label: "22. Administrators", icon: <ShieldCheck className="w-4 h-4" /> },
+    { id: "logs", label: "23. Audit Logs", icon: <Activity className="w-4 h-4" /> },
   ];
 
   const ov = data.overview;
@@ -572,6 +695,882 @@ function AdminPanelContent() {
                       })}
                     </div>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* TRUST & VERIFICATIONS MANAGEMENT */}
+            {section === "verifications" && (
+              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#202124]">
+                      Researcher Credential Audits ({(data.researcherVerifications || []).length})
+                    </h2>
+                    <p className="text-xs text-[#666666]">
+                      Review 5-pillar credential submissions: Government ID, Degree Qualifications, Institutional Email, PhD Candidacy, and Research Records.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB] text-[11px] font-bold uppercase text-[#666666]">
+                        <th className="py-3 px-3">Category</th>
+                        <th className="py-3 px-3">Document & Number</th>
+                        <th className="py-3 px-3">Submitted At</th>
+                        <th className="py-3 px-3">Status</th>
+                        <th className="py-3 px-3 text-right">Review Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {(data.researcherVerifications || []).map((v) => (
+                        <tr key={v.id} className="hover:bg-[#F7F8FA]">
+                          <td className="py-3.5 px-3">
+                            <span className="font-bold text-[#202124] uppercase text-[10px] bg-blue-50 text-[#2563EB] px-2 py-0.5 rounded">
+                              {v.category.replace("_", " ")}
+                            </span>
+                            {v.notes && <p className="text-[11px] text-[#666666] mt-1">{v.notes}</p>}
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <p className="font-semibold text-[#202124]">{v.document_type}</p>
+                            <a
+                              href={v.document_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-[#2563EB] hover:underline flex items-center gap-1"
+                            >
+                              <span>{v.document_name}</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                            {v.document_number && (
+                              <span className="text-[10px] text-slate-500 block">Doc ID: {v.document_number}</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-3 text-slate-500">
+                            {new Date(v.created_at).toLocaleDateString()}
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded font-semibold uppercase text-[10px] ${
+                                v.status === "Verified"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : v.status === "Rejected"
+                                  ? "bg-rose-50 text-rose-700"
+                                  : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {v.status}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3 text-right">
+                            {v.status !== "Verified" ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleModerateVerification(v.id, "approve", "Approved by master admin")}
+                                  className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const reason = prompt("Enter rejection reason:");
+                                    if (reason) handleModerateVerification(v.id, "reject", reason);
+                                  }}
+                                  className="px-2.5 py-1 rounded bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold text-xs transition-colors"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-emerald-700 font-semibold text-xs flex items-center justify-end gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Verified</span>
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* INSTITUTIONAL PARTNERS */}
+            {section === "institutions" && (
+              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#202124]">
+                      Institutional Campus Partners ({(data.institutions || []).length})
+                    </h2>
+                    <p className="text-xs text-[#666666]">
+                      Manage partner universities, domain email suffixes, active researcher counts, and MoUs.
+                    </p>
+                  </div>
+                  <Link
+                    href="/dashboard/institution"
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-blue-600 text-white font-semibold text-xs hover:bg-blue-500"
+                  >
+                    <span>View Institutional Portal</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB] text-[11px] font-bold uppercase text-[#666666]">
+                        <th className="py-3 px-3">Institution & Code</th>
+                        <th className="py-3 px-3">Location & Domain</th>
+                        <th className="py-3 px-3">Accreditation</th>
+                        <th className="py-3 px-3">Tier</th>
+                        <th className="py-3 px-3">Scholars</th>
+                        <th className="py-3 px-3 text-right">Portal Link</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {(data.institutions || []).map((inst) => (
+                        <tr key={inst.id} className="hover:bg-[#F7F8FA]">
+                          <td className="py-3.5 px-3">
+                            <p className="font-bold text-[#202124]">{inst.name}</p>
+                            <span className="text-[10px] text-blue-600 font-semibold uppercase">{inst.code}</span>
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <p className="text-[#202124]">{inst.city}, {inst.state}</p>
+                            <span className="text-[11px] text-[#666666]">@{inst.domain_email_suffix}</span>
+                          </td>
+                          <td className="py-3.5 px-3 font-medium text-slate-700">{inst.accreditation}</td>
+                          <td className="py-3.5 px-3">
+                            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[10px]">
+                              {inst.tier}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3 font-bold text-slate-900">{inst.active_scholars_count || 0}</td>
+                          <td className="py-3.5 px-3 text-right">
+                            <Link
+                              href="/dashboard/institution"
+                              className="text-blue-600 hover:underline font-semibold text-xs"
+                            >
+                              Manage Portal →
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* PARTNERSHIP ENQUIRIES */}
+            {section === "enquiries" && (
+              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#202124]">
+                      Institutional Partnership Inquiries ({(data.partnershipEnquiries || []).length})
+                    </h2>
+                    <p className="text-xs text-[#666666]">
+                      Inbound inquiries from Deans of Research, Vice Chancellors, and university coordinators.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB] text-[11px] font-bold uppercase text-[#666666]">
+                        <th className="py-3 px-3">Institution</th>
+                        <th className="py-3 px-3">Representative</th>
+                        <th className="py-3 px-3">Message</th>
+                        <th className="py-3 px-3">Date</th>
+                        <th className="py-3 px-3 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {(data.partnershipEnquiries || []).map((enq) => (
+                        <tr key={enq.id} className="hover:bg-[#F7F8FA]">
+                          <td className="py-3.5 px-3">
+                            <p className="font-bold text-[#202124]">{enq.institution_name}</p>
+                            <span className="text-[10px] text-slate-500">{enq.institution_type} • {enq.country}</span>
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <p className="font-medium text-[#202124]">{enq.representative_name}</p>
+                            <p className="text-[11px] text-[#666666]">{enq.representative_email}</p>
+                            {enq.representative_phone && <p className="text-[10px] text-slate-400">{enq.representative_phone}</p>}
+                          </td>
+                          <td className="py-3.5 px-3 max-w-xs">
+                            <p className="text-slate-700 text-xs line-clamp-2">{enq.message}</p>
+                          </td>
+                          <td className="py-3.5 px-3 text-slate-500 whitespace-nowrap">
+                            {new Date(enq.created_at).toLocaleDateString()}
+                          </td>
+                          <td className="py-3.5 px-3 text-right">
+                            <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold uppercase text-[10px]">
+                              {enq.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* RESEARCH PASSPORTS AUDIT */}
+            {section === "passports" && (
+              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#202124]">
+                      STARSKY Research Passports ({(data.researchPassports || []).length})
+                    </h2>
+                    <p className="text-xs text-[#666666]">
+                      Academic and research portfolios, privacy status, verified credentials, and publication counts.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB] text-[11px] font-bold uppercase text-[#666666]">
+                        <th className="py-3 px-3">Researcher Slug</th>
+                        <th className="py-3 px-3">Headline & Affiliation</th>
+                        <th className="py-3 px-3">Visibility</th>
+                        <th className="py-3 px-3">Verified Status</th>
+                        <th className="py-3 px-3">Publications</th>
+                        <th className="py-3 px-3 text-right">Public Profile</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {(data.researchPassports || []).map((pass) => (
+                        <tr key={pass.id} className="hover:bg-[#F7F8FA]">
+                          <td className="py-3.5 px-3 font-bold text-blue-600">
+                            /passport/{pass.slug}
+                          </td>
+                          <td className="py-3.5 px-3 max-w-sm">
+                            <p className="font-semibold text-slate-900 truncate">{pass.headline}</p>
+                            <p className="text-[11px] text-slate-500">{pass.primary_affiliation}</p>
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <span className={`px-2 py-0.5 rounded font-semibold text-[10px] uppercase ${
+                              pass.visibility === "public" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                            }`}>
+                              {pass.visibility}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[10px] uppercase">
+                              {pass.verified_status}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3 font-bold text-slate-900">
+                            {pass.publications?.length || 0}
+                          </td>
+                          <td className="py-3.5 px-3 text-right">
+                            <Link
+                              href={`/passport/${pass.slug}`}
+                              target="_blank"
+                              className="text-blue-600 hover:underline font-semibold text-xs inline-flex items-center gap-1"
+                            >
+                              <span>View Passport</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* PROJECT MILESTONES SUPERVISION */}
+            {section === "milestones" && (
+              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#202124]">
+                      Post-Acceptance Collaboration Milestones ({(data.projectMilestones || []).length})
+                    </h2>
+                    <p className="text-xs text-[#666666]">
+                      Monitor deliverables, review status, and student progress across research internships.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB] text-[11px] font-bold uppercase text-[#666666]">
+                        <th className="py-3 px-3">Milestone Title</th>
+                        <th className="py-3 px-3">Due Date</th>
+                        <th className="py-3 px-3">Deliverable Notes</th>
+                        <th className="py-3 px-3">Status</th>
+                        <th className="py-3 px-3 text-right">App ID</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {(data.projectMilestones || []).map((m) => (
+                        <tr key={m.id} className="hover:bg-[#F7F8FA]">
+                          <td className="py-3.5 px-3">
+                            <p className="font-bold text-slate-900">{m.title}</p>
+                            <p className="text-[11px] text-slate-500">{m.description}</p>
+                          </td>
+                          <td className="py-3.5 px-3 text-slate-600 whitespace-nowrap">
+                            {new Date(m.due_date).toLocaleDateString()}
+                          </td>
+                          <td className="py-3.5 px-3 max-w-xs">
+                            {m.deliverable_notes ? (
+                              <p className="text-xs text-slate-700">{m.deliverable_notes}</p>
+                            ) : (
+                              <span className="text-slate-400 italic">No deliverable submitted yet</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <span className={`px-2 py-0.5 rounded font-semibold text-[10px] uppercase ${
+                              m.status === "approved"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : m.status === "submitted"
+                                ? "bg-blue-50 text-blue-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}>
+                              {m.status.replace("_", " ")}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3 text-right font-mono text-[11px] text-slate-500">
+                            {m.application_id}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* SUCCESS STORIES CMS */}
+            {section === "success_stories" && (
+              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-6">
+                {/* Header with stats and Create button */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-xl font-bold text-[#202124]">
+                        Success Stories Management ({(data.successStories || []).length})
+                      </h2>
+                      <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-100">
+                        {(data.successStories || []).filter((s) => s.status === "published").length} Published
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#666666] mt-1">
+                      Publish, edit, and curate verified student-scholar collaboration journeys and institutional milestones.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href="/success-stories"
+                      target="_blank"
+                      className="px-3.5 py-2 rounded-xl border border-gray-300 text-gray-700 hover:text-blue-600 hover:border-blue-500 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>View Public Page</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleOpenCreateStory}
+                      className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Create New Story</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Filters Bar */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                  <div className="flex items-center gap-2">
+                    {["all", "published", "draft", "unpublished"].map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => setStoryStatusFilter(status)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
+                          storyStatusFilter === status
+                            ? "bg-slate-900 text-white shadow-xs"
+                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
+                      >
+                        {status} (
+                        {status === "all"
+                          ? (data.successStories || []).length
+                          : (data.successStories || []).filter((s) => s.status === status).length}
+                        )
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Search stories..."
+                      value={storySearch}
+                      onChange={(e) => setStorySearch(e.target.value)}
+                      className="pl-8 pr-3 py-1.5 rounded-lg border border-gray-200 text-xs w-64 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Stories Table */}
+                <div className="overflow-x-auto border border-[#E5E7EB] rounded-xl">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#F7F8FA] border-b border-[#E5E7EB] text-[#666666]">
+                        <th className="py-3 px-3 font-semibold">Story / Headline</th>
+                        <th className="py-3 px-3 font-semibold">Protagonist</th>
+                        <th className="py-3 px-3 font-semibold">Domain / Institute</th>
+                        <th className="py-3 px-3 font-semibold">Outcome / Metric</th>
+                        <th className="py-3 px-3 font-semibold text-center">Status</th>
+                        <th className="py-3 px-3 font-semibold text-center">Featured</th>
+                        <th className="py-3 px-3 font-semibold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {(data.successStories || [])
+                        .filter((s) => {
+                          const matchesStatus =
+                            storyStatusFilter === "all" || s.status === storyStatusFilter;
+                          const matchesSearch =
+                            storySearch === "" ||
+                            s.title.toLowerCase().includes(storySearch.toLowerCase()) ||
+                            s.person_name.toLowerCase().includes(storySearch.toLowerCase()) ||
+                            s.achievement.toLowerCase().includes(storySearch.toLowerCase());
+                          return matchesStatus && matchesSearch;
+                        })
+                        .map((story) => (
+                          <tr key={story.id} className="hover:bg-gray-50/80 transition-colors">
+                            <td className="py-3 px-3 max-w-xs">
+                              <div className="font-semibold text-slate-900 leading-snug truncate">
+                                {story.title}
+                              </div>
+                              <div className="text-[10px] text-gray-400 font-mono mt-0.5 truncate">
+                                /{story.slug}
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <div className="font-medium text-slate-900">{story.person_name}</div>
+                              <div className="text-[11px] text-gray-500">{story.person_role}</div>
+                            </td>
+                            <td className="py-3 px-3 max-w-[200px]">
+                              <div className="truncate text-blue-700 font-medium">
+                                {story.academic_domain}
+                              </div>
+                              {story.institution_name && (
+                                <div className="text-[11px] text-gray-500 truncate">
+                                  {story.institution_name}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 max-w-[180px]">
+                              <div className="truncate font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[11px] border border-emerald-100">
+                                {story.achievement}
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 text-center whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleStoryStatus(story.id, story.status)}
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+                                  story.status === "published"
+                                    ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                    : story.status === "draft"
+                                    ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                                }`}
+                                title="Click to toggle status"
+                              >
+                                {story.status}
+                              </button>
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleFeaturedStory(story)}
+                                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                                  story.is_featured
+                                    ? "text-amber-500 hover:bg-amber-50"
+                                    : "text-gray-300 hover:text-gray-500"
+                                }`}
+                                title={story.is_featured ? "Featured on Home" : "Not Featured"}
+                              >
+                                <Star className="w-4 h-4 fill-current" />
+                              </button>
+                            </td>
+                            <td className="py-3 px-3 text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditStory(story)}
+                                  className="p-1.5 rounded text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                                  title="Edit Story"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteStory(story.id, story.title)}
+                                  className="p-1.5 rounded text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                  title="Delete Story"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Create / Edit Modal */}
+                {storyModalOpen && editingStory && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8">
+                      <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-5">
+                        <div className="flex items-center gap-2">
+                          <Trophy className="w-5 h-5 text-blue-600" />
+                          <h3 className="font-bold text-base text-slate-900">
+                            {editingStory.id ? "Edit Success Story" : "Create New Success Story"}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setStoryModalOpen(false)}
+                          className="p-1 rounded-lg text-gray-400 hover:text-gray-600 cursor-pointer"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+
+                      <form onSubmit={handleSaveStory} className="space-y-4 text-xs">
+                        <div className="grid sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Story Title *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={editingStory.title || ""}
+                              onChange={(e) =>
+                                setEditingStory({ ...editingStory, title: e.target.value })
+                              }
+                              placeholder="e.g. From Semester Project to Published NeurIPS Paper"
+                              className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Slug (Auto-generated if blank)
+                            </label>
+                            <input
+                              type="text"
+                              value={editingStory.slug || ""}
+                              onChange={(e) =>
+                                setEditingStory({ ...editingStory, slug: e.target.value })
+                              }
+                              placeholder="e.g. student-neurips-paper"
+                              className="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono text-[11px] focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Protagonist Name *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={editingStory.person_name || ""}
+                              onChange={(e) =>
+                                setEditingStory({ ...editingStory, person_name: e.target.value })
+                              }
+                              placeholder="e.g. Devavrat Mukherjee (Sample Student Profile)"
+                              className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Academic Role *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={editingStory.person_role || ""}
+                              onChange={(e) =>
+                                setEditingStory({ ...editingStory, person_role: e.target.value })
+                              }
+                              placeholder="e.g. Undergraduate Student Collaborator"
+                              className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Academic Domain *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={editingStory.academic_domain || ""}
+                              onChange={(e) =>
+                                setEditingStory({ ...editingStory, academic_domain: e.target.value })
+                              }
+                              placeholder="e.g. Engineering & Computer Science"
+                              className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Institution Name
+                            </label>
+                            <input
+                              type="text"
+                              value={editingStory.institution_name || ""}
+                              onChange={(e) =>
+                                setEditingStory({ ...editingStory, institution_name: e.target.value })
+                              }
+                              placeholder="e.g. National Institute of Technology Karnataka"
+                              className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">
+                            Key Outcome / Highlighted Achievement *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={editingStory.achievement || ""}
+                            onChange={(e) =>
+                              setEditingStory({ ...editingStory, achievement: e.target.value })
+                            }
+                            placeholder="e.g. Accepted Workshop Paper at NeurIPS 2025 & Direct Co-authorship"
+                            className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">
+                            Short Summary (Card Preview) *
+                          </label>
+                          <textarea
+                            required
+                            rows={2}
+                            value={editingStory.summary || ""}
+                            onChange={(e) =>
+                              setEditingStory({ ...editingStory, summary: e.target.value })
+                            }
+                            placeholder="Concise 1-2 sentence preview..."
+                            className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">
+                            Full Collaboration Narrative (Modal Story) *
+                          </label>
+                          <textarea
+                            required
+                            rows={5}
+                            value={editingStory.full_story || ""}
+                            onChange={(e) =>
+                              setEditingStory({ ...editingStory, full_story: e.target.value })
+                            }
+                            placeholder="Detailed narrative describing how the collaboration formed, the project milestones, and the ultimate achievement..."
+                            className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div className="grid sm:grid-cols-3 gap-4">
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Status
+                            </label>
+                            <select
+                              value={editingStory.status || "published"}
+                              onChange={(e) =>
+                                setEditingStory({
+                                  ...editingStory,
+                                  status: e.target.value as "published" | "draft" | "unpublished",
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 bg-white"
+                            >
+                              <option value="published">Published</option>
+                              <option value="draft">Draft (Hidden)</option>
+                              <option value="unpublished">Unpublished</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">
+                              Display Order
+                            </label>
+                            <input
+                              type="number"
+                              value={editingStory.display_order ?? 1}
+                              onChange={(e) =>
+                                setEditingStory({
+                                  ...editingStory,
+                                  display_order: parseInt(e.target.value, 10),
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          <div className="flex items-center pt-5">
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(editingStory.is_featured)}
+                                onChange={(e) =>
+                                  setEditingStory({
+                                    ...editingStory,
+                                    is_featured: e.target.checked,
+                                  })
+                                }
+                                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                              />
+                              <span className="font-semibold text-gray-700">Feature on Homepage</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">
+                            Cover Image URL
+                          </label>
+                          <input
+                            type="text"
+                            value={editingStory.image_url || ""}
+                            onChange={(e) =>
+                              setEditingStory({ ...editingStory, image_url: e.target.value })
+                            }
+                            placeholder="https://images.unsplash.com/..."
+                            className="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono text-[11px] focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div className="pt-4 border-t border-gray-100 flex items-center justify-end gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setStoryModalOpen(false)}
+                            className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 font-semibold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-xs cursor-pointer"
+                          >
+                            {editingStory.id ? "Save Changes" : "Create Story"}
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* KNOWLEDGE HUB CMS */}
+            {section === "knowledge_hub" && (
+              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#202124]">
+                      Knowledge Hub Editorial CMS ({(data.knowledgeArticles || []).length})
+                    </h2>
+                    <p className="text-xs text-[#666666]">
+                      Review published articles, toggle featured status, and audit peer-reviewed guides across 12 disciplines.
+                    </p>
+                  </div>
+                  <Link
+                    href="/knowledge-hub"
+                    target="_blank"
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-blue-600 text-white font-semibold text-xs hover:bg-blue-500"
+                  >
+                    <span>View Public Hub</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E5E7EB] text-[11px] font-bold uppercase text-[#666666]">
+                        <th className="py-3 px-3">Title & Slug</th>
+                        <th className="py-3 px-3">Category</th>
+                        <th className="py-3 px-3">Author</th>
+                        <th className="py-3 px-3">Views</th>
+                        <th className="py-3 px-3">Featured</th>
+                        <th className="py-3 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {(data.knowledgeArticles || []).map((art) => (
+                        <tr key={art.id} className="hover:bg-[#F7F8FA]">
+                          <td className="py-3.5 px-3 max-w-sm">
+                            <p className="font-bold text-slate-900 leading-snug">{art.title}</p>
+                            <span className="text-[10px] text-slate-400">/knowledge-hub/{art.slug}</span>
+                          </td>
+                          <td className="py-3.5 px-3">
+                            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[10px] uppercase">
+                              {art.category_slug.replace(/-/g, " ")}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3 font-medium text-slate-800">{art.author_name}</td>
+                          <td className="py-3.5 px-3 font-bold text-slate-900">{art.views_count || 0}</td>
+                          <td className="py-3.5 px-3">
+                            <span className={`px-2 py-0.5 rounded font-semibold text-[10px] ${
+                              art.is_featured ? "bg-amber-50 text-amber-700 font-bold" : "bg-slate-100 text-slate-600"
+                            }`}>
+                              {art.is_featured ? "Featured" : "Regular"}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-3 text-right">
+                            <Link
+                              href={`/knowledge-hub/${art.slug}`}
+                              target="_blank"
+                              className="text-blue-600 hover:underline font-semibold text-xs inline-flex items-center gap-1"
+                            >
+                              <span>Read</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}

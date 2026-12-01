@@ -25,6 +25,7 @@ import {
   SubscriptionStatus,
   Testimonial,
   UserSubscription,
+  SuccessStory,
 } from "@/types/database";
 
 export async function GET() {
@@ -108,6 +109,13 @@ export async function GET() {
       ).length,
       premiumMembersCount,
       pendingSubscriptionsCount,
+      totalVerificationsPending: (db.researcher_verifications || []).filter(
+        (v) => v.status === "Pending Review"
+      ).length,
+      totalInstitutions: (db.institutions || []).length,
+      totalEnquiries: (db.partnership_enquiries || []).length,
+      totalArticles: (db.knowledge_articles || []).length,
+      totalMilestones: (db.project_milestones || []).length,
     },
     students,
     scholars,
@@ -133,7 +141,16 @@ export async function GET() {
     announcements: db.announcements,
     settings: db.website_settings,
     admins,
-    activityLogs: db.activity_logs.slice(0, 100),
+    activityLogs: (db.activity_logs || []).slice(0, 100),
+    researcherVerifications: db.researcher_verifications || [],
+    researchPassports: db.research_passports || [],
+    projectMilestones: db.project_milestones || [],
+    institutions: db.institutions || [],
+    partnershipEnquiries: db.partnership_enquiries || [],
+    knowledgeCategories: db.knowledge_categories || [],
+    knowledgeArticles: db.knowledge_articles || [],
+    platformReports: db.platform_reports || [],
+    successStories: db.success_stories || [],
   });
 }
 
@@ -1252,6 +1269,168 @@ export async function POST(req: NextRequest) {
           success: true,
           settings: db.website_settings,
         });
+      }
+
+      // -----------------------------------------------------------------------
+      // SUCCESS STORIES MANAGEMENT
+      // -----------------------------------------------------------------------
+      case "save_success_story": {
+        const {
+          id,
+          title,
+          slug,
+          person_name,
+          person_role,
+          academic_domain,
+          institution_name,
+          summary,
+          full_story,
+          achievement,
+          image_url,
+          status,
+          is_featured,
+          display_order,
+        } = payload;
+
+        db.success_stories = db.success_stories || [];
+
+        if (id) {
+          const story = db.success_stories.find((s) => s.id === id);
+          if (!story) {
+            return NextResponse.json({ error: "Story not found." }, { status: 404 });
+          }
+          if (title !== undefined) story.title = String(title).trim();
+          if (slug !== undefined) story.slug = String(slug).trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+          if (person_name !== undefined) story.person_name = String(person_name).trim();
+          if (person_role !== undefined) story.person_role = String(person_role).trim();
+          if (academic_domain !== undefined) story.academic_domain = String(academic_domain).trim();
+          if (institution_name !== undefined) story.institution_name = String(institution_name).trim();
+          if (summary !== undefined) story.summary = String(summary).trim();
+          if (full_story !== undefined) story.full_story = String(full_story).trim();
+          if (achievement !== undefined) story.achievement = String(achievement).trim();
+          if (image_url !== undefined) story.image_url = String(image_url).trim();
+          if (status !== undefined) {
+            story.status = status;
+            if (status === "published" && !story.published_at) {
+              story.published_at = now;
+            }
+          }
+          if (is_featured !== undefined) story.is_featured = Boolean(is_featured);
+          if (display_order !== undefined) story.display_order = Number(display_order);
+          story.updated_at = now;
+
+          logActivity(db, {
+            actor_profile_id: session.user.id,
+            actor_name: session.user.full_name,
+            actor_role: "admin",
+            action: "Updated Success Story",
+            entity_type: "success_stories",
+            entity_id: story.id,
+            details: `Updated success story: "${story.title}" (status: ${story.status}).`,
+          });
+
+          writeDb(db);
+          return NextResponse.json({ success: true, story });
+        } else {
+          if (!title || !person_name || !person_role || !academic_domain || !summary || !full_story || !achievement) {
+            return NextResponse.json(
+              { error: "Please fill out all required story fields." },
+              { status: 400 }
+            );
+          }
+
+          const baseSlug = String(slug || title)
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, "-")
+            .replace(/(^-|-$)/g, "");
+          const uniqueSlug = `${baseSlug}-${crypto.randomUUID().slice(0, 4)}`;
+
+          const newStory: SuccessStory = {
+            id: `story-${crypto.randomUUID().slice(0, 8)}`,
+            title: String(title).trim(),
+            slug: uniqueSlug,
+            person_name: String(person_name).trim(),
+            person_role: String(person_role).trim(),
+            academic_domain: String(academic_domain).trim(),
+            institution_name: institution_name ? String(institution_name).trim() : undefined,
+            summary: String(summary).trim(),
+            full_story: String(full_story).trim(),
+            achievement: String(achievement).trim(),
+            image_url: image_url ? String(image_url).trim() : undefined,
+            status: status || "published",
+            is_featured: Boolean(is_featured),
+            display_order: Number(display_order) || db.success_stories.length + 1,
+            published_at: (status === "published" || !status) ? now : undefined,
+            created_at: now,
+            updated_at: now,
+            created_by: session.user.id,
+          };
+
+          db.success_stories.push(newStory);
+
+          logActivity(db, {
+            actor_profile_id: session.user.id,
+            actor_name: session.user.full_name,
+            actor_role: "admin",
+            action: "Created Success Story",
+            entity_type: "success_stories",
+            entity_id: newStory.id,
+            details: `Created new success story: "${newStory.title}" for ${newStory.person_name}.`,
+          });
+
+          writeDb(db);
+          return NextResponse.json({ success: true, story: newStory });
+        }
+      }
+
+      case "delete_success_story": {
+        const { id } = payload;
+        db.success_stories = db.success_stories || [];
+        const storyIndex = db.success_stories.findIndex((s) => s.id === id);
+        if (storyIndex === -1) {
+          return NextResponse.json({ error: "Story not found." }, { status: 404 });
+        }
+        const removed = db.success_stories.splice(storyIndex, 1)[0];
+
+        logActivity(db, {
+          actor_profile_id: session.user.id,
+          actor_name: session.user.full_name,
+          actor_role: "admin",
+          action: "Deleted Success Story",
+          entity_type: "success_stories",
+          entity_id: id,
+          details: `Deleted success story: "${removed.title}".`,
+        });
+
+        writeDb(db);
+        return NextResponse.json({ success: true });
+      }
+
+      case "toggle_story_status": {
+        const { id, status } = payload;
+        db.success_stories = db.success_stories || [];
+        const story = db.success_stories.find((s) => s.id === id);
+        if (!story) {
+          return NextResponse.json({ error: "Story not found." }, { status: 404 });
+        }
+        story.status = status;
+        if (status === "published" && !story.published_at) {
+          story.published_at = now;
+        }
+        story.updated_at = now;
+
+        logActivity(db, {
+          actor_profile_id: session.user.id,
+          actor_name: session.user.full_name,
+          actor_role: "admin",
+          action: `Changed Story Status to ${status}`,
+          entity_type: "success_stories",
+          entity_id: story.id,
+          details: `Updated status of "${story.title}" to ${status}.`,
+        });
+
+        writeDb(db);
+        return NextResponse.json({ success: true, story });
       }
 
       default:

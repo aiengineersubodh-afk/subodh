@@ -67,6 +67,7 @@ export interface SessionContext {
   user: Omit<Profile, "password_hash">;
   studentProfile?: StudentProfile;
   scholarProfile?: PhdScholarProfile;
+  facultyProfile?: PhdScholarProfile;
   adminRole?: AdminRoleRecord;
   subscription?: UserSubscription | null;
   hasPremiumAccess: boolean;
@@ -103,7 +104,12 @@ export async function getSessionContext(): Promise<SessionContext | null> {
   }
 
   const scholarProfile =
-    profile.role === "scholar"
+    profile.role === "scholar" || profile.role === "faculty"
+      ? db.phd_scholar_profiles.find((s) => s.profile_id === profile.id)
+      : undefined;
+
+  const facultyProfile =
+    profile.role === "faculty"
       ? db.phd_scholar_profiles.find((s) => s.profile_id === profile.id)
       : undefined;
 
@@ -125,6 +131,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
     user: sanitizeProfile(profile),
     studentProfile,
     scholarProfile,
+    facultyProfile,
     adminRole,
     subscription,
     hasPremiumAccess,

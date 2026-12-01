@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowRight,
   BookOpen,
+  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -75,6 +76,12 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
 
       if (session.user.role === "admin") {
         router.push("/admin");
+      } else if (session.user.role === "faculty") {
+        router.push(
+          session.user.onboarding_completed
+            ? "/dashboard/faculty"
+            : "/onboarding/faculty"
+        );
       } else if (session.user.role === "scholar") {
         router.push(
           session.user.onboarding_completed
@@ -105,7 +112,7 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
   // ---------------------------------------------------------------------------
   // REGISTRATION STATE
   // ---------------------------------------------------------------------------
-  const [regRole, setRegRole] = useState<"student" | "scholar">("student");
+  const [regRole, setRegRole] = useState<"student" | "scholar" | "faculty">("student");
   const [regFullName, setRegFullName] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
@@ -436,6 +443,51 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                       </>
                     )}
                   </button>
+
+                  {/* Demo Accounts Quick Selection */}
+                  <div className="p-3 rounded-xl bg-[#F7F8FA] border border-[#E5E7EB]">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#666666] block mb-2">
+                      Quick Demo Accounts (Click to Fill)
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoginEmail("aarav.sharma@nitk.edu.in");
+                          setLoginPassword("Student@2026");
+                          setLoginError("");
+                          setAccountNotFound(false);
+                        }}
+                        className="px-2 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[10px] font-bold text-[#202124] hover:border-[#F97316] transition-colors truncate"
+                      >
+                        Student
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoginEmail("ananya.raghavan@iisc.ac.in");
+                          setLoginPassword("Scholar@2026");
+                          setLoginError("");
+                          setAccountNotFound(false);
+                        }}
+                        className="px-2 py-1.5 rounded-lg bg-white border border-[#E5E7EB] text-[10px] font-bold text-[#202124] hover:border-[#F97316] transition-colors truncate"
+                      >
+                        PhD Scholar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoginEmail("prof.sharma@iitd.ac.in");
+                          setLoginPassword("Password123");
+                          setLoginError("");
+                          setAccountNotFound(false);
+                        }}
+                        className="px-2 py-1.5 rounded-lg bg-white border border-[#F97316]/50 text-[10px] font-bold text-[#F97316] hover:bg-orange-50 transition-colors truncate"
+                      >
+                        Faculty / Prof
+                      </button>
+                    </div>
+                  </div>
                 </form>
 
                 {/* Footer Switcher */}
@@ -468,17 +520,17 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                   </div>
                 )}
 
-                {/* Role Selector Cards: Student vs PhD Scholar */}
+                {/* Role Selector Cards: Student vs PhD Scholar vs Professor / Faculty */}
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-2">
                     Select Account Role <span className="text-[#F97316]">*</span>
                   </label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <button
                       type="button"
                       data-role-btn="student"
                       onClick={() => setRegRole("student")}
-                      className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
                         regRole === "student"
                           ? "border-[#F97316] bg-orange-50/40 ring-1 ring-[#F97316]"
                           : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB]"
@@ -486,7 +538,7 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                     >
                       <div className="flex items-center justify-between w-full">
                         <BookOpen
-                          className={`w-5 h-5 ${
+                          className={`w-4 h-4 ${
                             regRole === "student" ? "text-[#F97316]" : "text-[#666666]"
                           }`}
                         />
@@ -494,10 +546,10 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                           <span className="w-2 h-2 rounded-full bg-[#F97316]" />
                         )}
                       </div>
-                      <div className="mt-2.5">
+                      <div className="mt-2">
                         <span className="font-bold text-xs text-[#202124] block">Student</span>
                         <span className="text-[10px] text-[#666666] leading-tight block mt-0.5">
-                          Undergraduate or Postgraduate
+                          Undergrad / Postgrad
                         </span>
                       </div>
                     </button>
@@ -506,7 +558,7 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                       type="button"
                       data-role-btn="scholar"
                       onClick={() => setRegRole("scholar")}
-                      className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
                         regRole === "scholar"
                           ? "border-[#F97316] bg-orange-50/40 ring-1 ring-[#F97316]"
                           : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB]"
@@ -514,7 +566,7 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                     >
                       <div className="flex items-center justify-between w-full">
                         <GraduationCap
-                          className={`w-5 h-5 ${
+                          className={`w-4 h-4 ${
                             regRole === "scholar" ? "text-[#F97316]" : "text-[#666666]"
                           }`}
                         />
@@ -522,10 +574,38 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                           <span className="w-2 h-2 rounded-full bg-[#F97316]" />
                         )}
                       </div>
-                      <div className="mt-2.5">
+                      <div className="mt-2">
                         <span className="font-bold text-xs text-[#202124] block">PhD Scholar</span>
                         <span className="text-[10px] text-[#666666] leading-tight block mt-0.5">
-                          Doctoral Researcher & Mentor
+                          Doctoral Researcher
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-role-btn="faculty"
+                      onClick={() => setRegRole("faculty")}
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                        regRole === "faculty"
+                          ? "border-[#F97316] bg-orange-50/40 ring-1 ring-[#F97316]"
+                          : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <Building2
+                          className={`w-4 h-4 ${
+                            regRole === "faculty" ? "text-[#F97316]" : "text-[#666666]"
+                          }`}
+                        />
+                        {regRole === "faculty" && (
+                          <span className="w-2 h-2 rounded-full bg-[#F97316]" />
+                        )}
+                      </div>
+                      <div className="mt-2">
+                        <span className="font-bold text-xs text-[#202124] block">Professor / Faculty</span>
+                        <span className="text-[10px] text-[#666666] leading-tight block mt-0.5">
+                          PI, Lab & Hiring Lead
                         </span>
                       </div>
                     </button>
@@ -544,7 +624,13 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                       required
                       value={regFullName}
                       onChange={(e) => setRegFullName(e.target.value)}
-                      placeholder={regRole === "scholar" ? "Dr. / Scholar Name" : "Student Name"}
+                      placeholder={
+                        regRole === "faculty"
+                          ? "Prof. / Faculty Name"
+                          : regRole === "scholar"
+                          ? "Dr. / Scholar Name"
+                          : "Student Name"
+                      }
                       className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#F97316]"
                     />
                   </div>

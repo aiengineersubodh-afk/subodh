@@ -1,4 +1,4 @@
-export type AccountRole = "student" | "scholar" | "admin";
+export type AccountRole = "student" | "scholar" | "faculty" | "admin";
 
 export type AccountStatus = "active" | "inactive" | "suspended";
 
@@ -9,12 +9,37 @@ export type InternshipMode = "Remote" | "On-site" | "Hybrid";
 export type InternshipStatus = "Open" | "Closed" | "Draft";
 
 export type ApplicationStatus =
+  | "Draft"
   | "Submitted"
   | "Under Review"
   | "Shortlisted"
+  | "Interview Scheduled"
   | "Accepted"
   | "Rejected"
   | "Withdrawn";
+
+export type OpportunityType =
+  | "Research Internship"
+  | "Research Assistantship"
+  | "Research Collaboration"
+  | "Academic Project"
+  | "Research Mentorship"
+  | "PhD Research Project";
+
+export type VerificationCategory =
+  | "identity"
+  | "qualification"
+  | "institution"
+  | "phd_status"
+  | "research_profile";
+
+export type CategoryVerificationStatus =
+  | "Not Submitted"
+  | "Pending Review"
+  | "Under Review"
+  | "Verified"
+  | "Rejected"
+  | "Additional Information Required";
 
 export type AdminPermissionKey =
   | "manage_users"
@@ -24,7 +49,12 @@ export type AdminPermissionKey =
   | "manage_applications"
   | "manage_cms"
   | "manage_settings"
-  | "manage_admins";
+  | "manage_admins"
+  | "manage_institutions"
+  | "manage_verifications"
+  | "manage_passports"
+  | "manage_milestones"
+  | "manage_reports";
 
 export type SubscriptionStatus = "active" | "expired" | "revoked" | "pending_approval";
 
@@ -123,11 +153,23 @@ export interface ResearchProject {
   created_at: string;
 }
 
+export interface CategoryVerificationDetail {
+  status: CategoryVerificationStatus | string;
+  document_url?: string;
+  notes?: string;
+  reviewed_at?: string;
+  reviewed_by?: string;
+}
+
 export interface PhdScholarProfile {
   id: string;
   profile_id: string;
   university_institution: string;
   department: string;
+  designation?: string;
+  lab_name?: string;
+  lab_website_url?: string;
+  faculty_title?: string;
   highest_qualification?: string;
   research_field: string;
   specialization: string;
@@ -155,6 +197,9 @@ export interface PhdScholarProfile {
   personal_website_url: string;
   internship_availability: boolean;
   verification_status: VerificationStatus;
+  verification_categories?: Partial<Record<VerificationCategory, CategoryVerificationDetail | CategoryVerificationStatus | any>>;
+  verified_badges?: string[];
+  institution_id?: string;
   verification_notes?: string;
   verified_by?: string;
   verified_at?: string;
@@ -204,6 +249,11 @@ export interface Internship {
   mode: InternshipMode;
   application_deadline: string;
   stipend: string;
+  opportunity_type?: "computational" | "literature_review" | "experimental" | "data_analysis" | "fieldwork" | string;
+  is_paid?: boolean;
+  objectives?: string[];
+  deliverables?: string[];
+  prerequisites?: string[];
   status: InternshipStatus;
   moderation_status: VerificationStatus;
   created_at: string;
@@ -236,6 +286,10 @@ export interface InternshipApplication {
   scholar_private_notes: string;
   is_reported: boolean;
   report_reason?: string;
+  interview_scheduled_at?: string;
+  interview_meeting_link?: string;
+  interview_notes?: string;
+  rejection_reason?: string;
   submitted_at: string;
   updated_at: string;
 }
@@ -491,8 +545,254 @@ export interface DatabaseStore {
   contact_messages: ContactMessage[];
   testimonials: Testimonial[];
   announcements: Announcement[];
-  website_settings: WebsiteSettings;
+website_settings: WebsiteSettings;
   admin_roles: AdminRoleRecord[];
   activity_logs: ActivityLog[];
   notifications: NotificationItem[];
+  researcher_verifications: ResearcherVerificationRequest[];
+  research_passports: ResearchPassport[];
+  project_milestones: ProjectMilestone[];
+  saved_opportunities: SavedOpportunity[];
+  institutions: Institution[];
+  institution_members: InstitutionMember[];
+  partnership_enquiries: PartnershipEnquiry[];
+  knowledge_categories: KnowledgeCategory[];
+  knowledge_articles: KnowledgeArticle[];
+  platform_reports: PlatformReport[];
+  success_stories?: SuccessStory[];
 }
+
+export interface ResearcherVerificationRequest {
+  id: string;
+  scholar_profile_id: string;
+  profile_id: string;
+  category: VerificationCategory;
+  document_type: string;
+  document_name: string;
+  document_url: string;
+  document_number?: string;
+  notes?: string;
+  status: CategoryVerificationStatus;
+  admin_feedback?: string;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PassportExperience {
+  id: string;
+  role: string;
+  organization: string;
+  department?: string;
+  start_date: string;
+  end_date?: string;
+  current: boolean;
+  description: string;
+}
+
+export interface PassportAchievement {
+  id: string;
+  title: string;
+  issuer: string;
+  year: number;
+  description?: string;
+  credential_url?: string;
+}
+
+export interface PassportPublication {
+  id: string;
+  title: string;
+  venue: string;
+  year: number;
+  doi?: string;
+  citations_count?: number;
+}
+
+export interface ResearchPassport {
+  id: string;
+  profile_id: string;
+  slug: string;
+  headline: string;
+  bio: string;
+  research_domains: string[];
+  skills: string[];
+  primary_affiliation: string;
+  orcid?: string;
+  google_scholar_id?: string;
+  visibility: "public" | "registered_only" | "private";
+  verified_status: "unverified" | "partially_verified" | "fully_verified";
+  experiences: PassportExperience[];
+  publications: PassportPublication[];
+  achievements: PassportAchievement[];
+  metrics: {
+    collaborations_count: number;
+    projects_completed: number;
+    mentorship_hours: number;
+    endorsements_count: number;
+  };
+  custom_links?: { title: string; url: string }[];
+  pdf_exported_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectMilestone {
+  id: string;
+  application_id: string;
+  internship_id: string;
+  student_profile_id: string;
+  scholar_profile_id: string;
+  title: string;
+  description: string;
+  due_date: string;
+  deliverable_url?: string;
+  deliverable_notes?: string;
+  status: "pending" | "in_progress" | "submitted" | "approved" | "changes_requested";
+  feedback?: string;
+  approved_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SavedOpportunity {
+  id: string;
+  student_profile_id: string;
+  internship_id: string;
+  created_at: string;
+}
+
+export type InstitutionRole =
+  | "owner"
+  | "admin"
+  | "department_coordinator"
+  | "research_supervisor"
+  | "read_only";
+
+export interface Institution {
+  id: string;
+  name: string;
+  slug: string;
+  code: string;
+  type: "University" | "Research Institute" | "College" | "Corporate Lab";
+  country: string;
+  state: string;
+  city: string;
+  website_url: string;
+  logo_url?: string;
+  domain_email_suffix: string;
+  accreditation: string;
+  verification_status: "pending" | "verified" | "rejected";
+  tier: "Standard" | "Silver" | "Gold" | "Platinum";
+  contact_person_name: string;
+  contact_person_email: string;
+  contact_person_phone: string;
+  departments: string[];
+  active_scholars_count: number;
+  active_internships_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InstitutionMember {
+  id: string;
+  institution_id: string;
+  profile_id: string;
+  role: InstitutionRole;
+  department: string;
+  title: string;
+  is_active: boolean;
+  joined_at: string;
+  created_at: string;
+}
+
+export interface PartnershipEnquiry {
+  id: string;
+  institution_name: string;
+  institution_type: string;
+  country: string;
+  representative_name: string;
+  representative_email: string;
+  representative_phone: string;
+  representative_designation: string;
+  estimated_students_scholars: string;
+  areas_of_interest: string[];
+  message: string;
+  status: "new" | "contacted" | "approved" | "declined";
+  admin_notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KnowledgeCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  display_order: number;
+  icon_name?: string;
+  articles_count: number;
+  created_at: string;
+}
+
+export interface KnowledgeArticle {
+  id: string;
+  title: string;
+  slug: string;
+  category_id: string;
+  category_slug: string;
+  excerpt: string;
+  content: string;
+  cover_image_url?: string;
+  author_profile_id?: string;
+  author_name: string;
+  author_title: string;
+  author_avatar_url?: string;
+  reading_time_minutes: number;
+  tags: string[];
+  status: "draft" | "published" | "archived";
+  is_featured: boolean;
+  views_count: number;
+  meta_title?: string;
+  meta_description?: string;
+  published_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlatformReport {
+  id: string;
+  reporter_profile_id?: string;
+  entity_type: "opportunity" | "scholar" | "student" | "application" | "institution" | "article";
+  entity_id: string;
+  reason: string;
+  details: string;
+  status: "pending" | "resolved" | "dismissed";
+  admin_action_notes?: string;
+  resolved_at?: string;
+  created_at: string;
+}
+
+export type SuccessStoryStatus = "draft" | "published" | "unpublished";
+
+export interface SuccessStory {
+  id: string;
+  title: string;
+  slug: string;
+  person_name: string;
+  person_role: string;
+  academic_domain: string;
+  institution_name?: string;
+  summary: string;
+  full_story: string;
+  achievement: string;
+  image_url?: string;
+  status: SuccessStoryStatus;
+  is_featured: boolean;
+  display_order: number;
+  published_at?: string;
+  created_at: string;
+  updated_at: string;
+  created_by?: string;
+}
+

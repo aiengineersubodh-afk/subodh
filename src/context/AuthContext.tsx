@@ -15,6 +15,7 @@ export interface SessionData {
   user: Omit<Profile, "password_hash">;
   studentProfile?: StudentProfile;
   scholarProfile?: PhdScholarProfile;
+  facultyProfile?: PhdScholarProfile;
   adminRole?: AdminRoleRecord;
   subscription?: UserSubscription | null;
   hasPremiumAccess?: boolean;

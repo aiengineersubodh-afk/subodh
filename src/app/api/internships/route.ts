@@ -10,7 +10,7 @@ import { Internship } from "@/types/database";
 
 export async function GET() {
   const session = await getSessionContext();
-  if (!session || session.user.role !== "scholar") {
+  if (!session || (session.user.role !== "scholar" && session.user.role !== "faculty")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
   const db = readDb();
@@ -25,9 +25,9 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionContext();
-    if (!session || session.user.role !== "scholar") {
+    if (!session || (session.user.role !== "scholar" && session.user.role !== "faculty")) {
       return NextResponse.json(
-        { error: "Unauthorized: Only PhD Scholars can create research internships." },
+        { error: "Unauthorized: Only PhD Scholars and Faculty can create research internships." },
         { status: 403 }
       );
     }
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     const scholar = db.phd_scholar_profiles.find((s) => s.profile_id === session.user.id);
     if (!scholar) {
       return NextResponse.json(
-        { error: "Please complete your PhD Scholar profile before publishing internships." },
+        { error: "Please complete your research profile before publishing internships." },
         { status: 400 }
       );
     }
@@ -96,6 +96,11 @@ export async function POST(req: NextRequest) {
       mode: data.mode,
       application_deadline: data.application_deadline,
       stipend: data.stipend || "Unpaid / Academic Credit",
+      is_paid: body.is_paid !== undefined ? Boolean(body.is_paid) : !data.stipend?.toLowerCase().includes("unpaid"),
+      opportunity_type: body.opportunity_type || "Research Internship",
+      objectives: Array.isArray(body.objectives) ? body.objectives : [],
+      deliverables: Array.isArray(body.deliverables) ? body.deliverables : [],
+      prerequisites: Array.isArray(body.prerequisites) ? body.prerequisites : [],
       status: data.status,
       moderation_status: "approved",
       created_at: now,
@@ -119,7 +124,7 @@ export async function POST(req: NextRequest) {
     logActivity(db, {
       actor_profile_id: session.user.id,
       actor_name: session.user.full_name,
-      actor_role: "scholar",
+      actor_role: session.user.role,
       action: "Created Research Internship",
       entity_type: "internships",
       entity_id: newInternship.id,
@@ -152,7 +157,12 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const session = await getSessionContext();
-    if (!session || (session.user.role !== "scholar" && session.user.role !== "admin")) {
+    if (
+      !session ||
+      (session.user.role !== "scholar" &&
+        session.user.role !== "faculty" &&
+        session.user.role !== "admin")
+    ) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }
 
@@ -168,7 +178,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Internship not found." }, { status: 404 });
     }
 
-    if (session.user.role === "scholar") {
+    if (session.user.role === "scholar" || session.user.role === "faculty") {
       const scholar = db.phd_scholar_profiles.find((s) => s.profile_id === session.user.id);
       if (!scholar || internship.scholar_profile_id !== scholar.id) {
         return NextResponse.json(
@@ -196,6 +206,11 @@ export async function PATCH(req: NextRequest) {
     if (updates.application_deadline !== undefined)
       internship.application_deadline = String(updates.application_deadline);
     if (updates.stipend !== undefined) internship.stipend = String(updates.stipend);
+    if (updates.is_paid !== undefined) internship.is_paid = Boolean(updates.is_paid);
+    if (updates.opportunity_type !== undefined) internship.opportunity_type = updates.opportunity_type;
+    if (Array.isArray(updates.objectives)) internship.objectives = updates.objectives;
+    if (Array.isArray(updates.deliverables)) internship.deliverables = updates.deliverables;
+    if (Array.isArray(updates.prerequisites)) internship.prerequisites = updates.prerequisites;
     if (updates.status !== undefined) internship.status = updates.status;
     internship.updated_at = new Date().toISOString();
 
@@ -243,7 +258,12 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const session = await getSessionContext();
-    if (!session || (session.user.role !== "scholar" && session.user.role !== "admin")) {
+    if (
+      !session ||
+      (session.user.role !== "scholar" &&
+        session.user.role !== "faculty" &&
+        session.user.role !== "admin")
+    ) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }
 
@@ -259,7 +279,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Internship not found." }, { status: 404 });
     }
 
-    if (session.user.role === "scholar") {
+    if (session.user.role === "scholar" || session.user.role === "faculty") {
       const scholar = db.phd_scholar_profiles.find((s) => s.profile_id === session.user.id);
       if (!scholar || internship.scholar_profile_id !== scholar.id) {
         return NextResponse.json(

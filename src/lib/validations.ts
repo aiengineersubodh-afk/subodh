@@ -57,7 +57,7 @@ export const registerSchema = z.object({
     .min(8, "Password must be at least 8 characters.")
     .regex(/[A-Z]/, "Must include at least one uppercase letter.")
     .regex(/[0-9]/, "Must include at least one number."),
-  role: z.enum(["student", "scholar"], {
+  role: z.enum(["student", "scholar", "faculty"], {
     required_error: "Please select your account type.",
   }),
   phone: z.string().min(7, "Please enter a valid phone number."),
@@ -133,6 +133,47 @@ export const scholarOnboardingSchema = z.object({
   linkedin_url: z.string().optional().default(""),
   github_url: z.string().optional().default(""),
   personal_website_url: z.string().optional().default(""),
+  internship_availability: z.boolean().default(true),
+  // Optional initial internship creation during onboarding
+  create_initial_internship: z.boolean().optional().default(false),
+  internship_title: z.string().optional(),
+  internship_description: z.string().optional(),
+  required_student_skills: z.array(z.string()).optional(),
+  eligibility_criteria: z.string().optional(),
+  duration: z.string().optional(),
+  available_positions: z.coerce.number().optional(),
+  internship_mode: z.enum(["Remote", "On-site", "Hybrid"]).optional(),
+  application_deadline: z.string().optional(),
+  stipend: z.string().optional(),
+  internship_status: z.enum(["Open", "Closed", "Draft"]).optional(),
+});
+
+export const facultyOnboardingSchema = z.object({
+  full_name: z.string().min(2, "Full name is required."),
+  phone: z.string().min(7, "Phone number is required."),
+  country: z.string().min(2, "Country is required."),
+  state: z.string().min(2, "State is required."),
+  city: z.string().min(2, "City is required."),
+  avatar_url: z.string().optional(),
+  university_institution: z.string().min(2, "University / Institution name is required."),
+  department: z.string().min(2, "Department is required."),
+  designation: z.string().min(2, "Faculty designation is required (e.g., Professor, Associate Professor)."),
+  highest_qualification: z.string().optional().default("Ph.D."),
+  domain_id: z.string().min(1, "Primary academic domain is required."),
+  specialization_id: z.string().min(1, "Primary specialization is required."),
+  research_field: z.string().min(2, "Research field is required."),
+  specialization: z.string().min(2, "Specialization name is required."),
+  current_research_topic: z.string().min(5, "Research focus / lab thrust area is required."),
+  biography: z.string().min(20, "Please provide a short academic biography (min 20 chars)."),
+  lab_name: z.string().optional().default(""),
+  laboratory_experience: z.string().optional().default(""),
+  research_interests: z.array(z.string()).min(1, "Add at least one research interest or keyword."),
+  technical_skills: z.array(z.string()).optional().default([]),
+  google_scholar_url: z.string().optional().default(""),
+  orcid_id: z.string().optional().default(""),
+  linkedin_url: z.string().optional().default(""),
+  personal_website_url: z.string().optional().default(""),
+  lab_website_url: z.string().optional().default(""),
   internship_availability: z.boolean().default(true),
   // Optional initial internship creation during onboarding
   create_initial_internship: z.boolean().optional().default(false),

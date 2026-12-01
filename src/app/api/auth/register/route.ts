@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     const data = parsed.data;
 
     // Additional defense against role tampering
-    if (data.role !== "student" && data.role !== "scholar") {
+    if (data.role !== "student" && data.role !== "scholar" && data.role !== "faculty") {
       return NextResponse.json(
         { error: "Invalid role selected for registration." },
         { status: 400 }
@@ -84,7 +84,9 @@ export async function POST(req: NextRequest) {
       password_hash: hashPassword(data.password),
       full_name: data.full_name.trim(),
       avatar_url:
-        data.role === "scholar"
+        data.role === "faculty"
+          ? "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80"
+          : data.role === "scholar"
           ? "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80"
           : "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80",
       phone: data.phone.trim(),
@@ -196,7 +198,11 @@ export async function POST(req: NextRequest) {
 
     const token = createSignedToken(profileId, newProfile.role);
     const redirectUrl =
-      newProfile.role === "scholar" ? "/onboarding/scholar" : "/onboarding/student";
+      newProfile.role === "faculty"
+        ? "/onboarding/faculty"
+        : newProfile.role === "scholar"
+        ? "/onboarding/scholar"
+        : "/onboarding/student";
 
     const res = NextResponse.json({
       user: sanitizeProfile(newProfile),

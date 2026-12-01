@@ -56,3 +56,57 @@ body {
   box-shadow: 0 10px 25px -5px rgba(32, 33, 36, 0.07);
 }
 
+/* Hide scrollbar for Chrome, Safari, Opera, Edge, Firefox */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* STARSKY Smooth Left-to-Right Text Reveal Animation */
+@keyframes textRevealLeftToRight {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.15;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+  }
+}
+
+@keyframes textRevealHover {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+.nav-text-reveal {
+  display: inline-block;
+  white-space: nowrap;
+  animation: textRevealLeftToRight 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: clip-path;
+}
+
+.nav-text-reveal-container:hover .nav-text-reveal {
+  animation: textRevealHover 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-text-reveal,
+  .nav-text-reveal-container:hover .nav-text-reveal {
+    animation: none !important;
+    clip-path: none !important;
+    opacity: 1 !important;
+  }
+}
+
+

@@ -20,7 +20,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 2. Public API endpoints (authentication, public assets, health check)
+  // 2. Public API endpoints (authentication, public assets, health check, passport, institutions, knowledge)
   if (
     pathname.startsWith("/api/auth/login") ||
     pathname.startsWith("/api/auth/register") ||
@@ -28,7 +28,11 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/api/auth/reset-password") ||
     pathname.startsWith("/api/auth/me") ||
     pathname.startsWith("/api/public") ||
-    pathname.startsWith("/api/assets")
+    pathname.startsWith("/api/assets") ||
+    pathname.startsWith("/api/passport") ||
+    pathname.startsWith("/api/institutions") ||
+    pathname.startsWith("/api/knowledge") ||
+    pathname.startsWith("/api/success-stories")
   ) {
     return NextResponse.next();
   }
@@ -73,23 +77,28 @@ export async function middleware(req: NextRequest) {
       ) {
         const isTargetingAdmin =
           redirectParam.startsWith("/admin") && redirectParam !== "/admin/login";
+        const isTargetingFaculty = redirectParam.startsWith("/dashboard/faculty");
         const isTargetingScholar = redirectParam.startsWith("/dashboard/scholar");
         const isTargetingStudent = redirectParam.startsWith("/dashboard/student");
 
+        const getDashboard = (r: string) => {
+          if (r === "admin") return "/admin";
+          if (r === "faculty") return "/dashboard/faculty";
+          if (r === "scholar") return "/dashboard/scholar";
+          return "/dashboard/student";
+        };
+
         if (isTargetingAdmin && payload.role !== "admin") {
-          const userDashboard =
-            payload.role === "scholar" ? "/dashboard/scholar" : "/dashboard/student";
-          return NextResponse.redirect(new URL(userDashboard, req.url));
+          return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
+        }
+        if (isTargetingFaculty && payload.role !== "faculty") {
+          return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
         }
         if (isTargetingScholar && payload.role !== "scholar") {
-          const userDashboard =
-            payload.role === "admin" ? "/admin" : "/dashboard/student";
-          return NextResponse.redirect(new URL(userDashboard, req.url));
+          return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
         }
         if (isTargetingStudent && payload.role !== "student") {
-          const userDashboard =
-            payload.role === "admin" ? "/admin" : "/dashboard/scholar";
-          return NextResponse.redirect(new URL(userDashboard, req.url));
+          return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
         }
         return NextResponse.redirect(new URL(redirectParam, req.url));
       }
@@ -97,6 +106,8 @@ export async function middleware(req: NextRequest) {
       let dashboardUrl = "/dashboard/student";
       if (payload.role === "admin") {
         dashboardUrl = "/admin";
+      } else if (payload.role === "faculty") {
+        dashboardUrl = "/dashboard/faculty";
       } else if (payload.role === "scholar") {
         dashboardUrl = "/dashboard/scholar";
       }
@@ -127,25 +138,31 @@ export async function middleware(req: NextRequest) {
 
   // 6. Role-Based Route Guards for Authenticated Users
   if (payload) {
+    const getDashboard = (r: string) => {
+      if (r === "admin") return "/admin";
+      if (r === "faculty") return "/dashboard/faculty";
+      if (r === "scholar") return "/dashboard/scholar";
+      return "/dashboard/student";
+    };
+
     // Protect /admin routes from non-admin users
     if (pathname.startsWith("/admin") && payload.role !== "admin") {
-      const userDashboard =
-        payload.role === "scholar" ? "/dashboard/scholar" : "/dashboard/student";
-      return NextResponse.redirect(new URL(userDashboard, req.url));
+      return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
+    }
+
+    // Protect /dashboard/faculty from non-faculty users
+    if (pathname.startsWith("/dashboard/faculty") && payload.role !== "faculty" && payload.role !== "admin") {
+      return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
     }
 
     // Protect /dashboard/scholar from non-scholar users
     if (pathname.startsWith("/dashboard/scholar") && payload.role !== "scholar") {
-      const userDashboard =
-        payload.role === "admin" ? "/admin" : "/dashboard/student";
-      return NextResponse.redirect(new URL(userDashboard, req.url));
+      return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
     }
 
     // Protect /dashboard/student from non-student users
     if (pathname.startsWith("/dashboard/student") && payload.role !== "student") {
-      const userDashboard =
-        payload.role === "admin" ? "/admin" : "/dashboard/scholar";
-      return NextResponse.redirect(new URL(userDashboard, req.url));
+      return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
     }
   }
 

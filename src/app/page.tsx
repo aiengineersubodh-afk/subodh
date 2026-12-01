@@ -6,8 +6,10 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  Building2,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileCheck2,
   GraduationCap,
   Megaphone,
@@ -15,6 +17,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Trophy,
   Users,
 } from "lucide-react";
 import {
@@ -757,6 +760,402 @@ export default function HomePage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* TRUST & VERIFICATION STANDARD */}
+      <section className="py-24 bg-white border-b border-[#E5E7EB]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
+                Academic Rigor & Trust
+              </span>
+              <h2 className="text-3xl font-extrabold text-[#202124] mt-2">
+                The STARSKY 5-Pillar Verification Standard
+              </h2>
+              <p className="text-base text-[#666666] mt-2 max-w-2xl">
+                Every researcher on STARSKY undergoes rigorous multi-layer credential auditing to ensure
+                authentic doctoral mentorship and protect student collaborators.
+              </p>
+            </div>
+            <Link
+              href="/trust-and-verification"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors shrink-0"
+            >
+              <span>Learn About Credential Audits</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:shadow-md transition-all">
+              <ShieldCheck className="w-7 h-7 text-blue-600 mb-3" />
+              <h3 className="font-bold text-slate-900 text-sm mb-1">1. Government Identity</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                National photo ID verification and anti-impersonation compliance checks.
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:shadow-md transition-all">
+              <GraduationCap className="w-7 h-7 text-emerald-600 mb-3" />
+              <h3 className="font-bold text-slate-900 text-sm mb-1">2. Degree Qualifications</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Verified Master's and Bachelor's degrees and university transcripts.
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:shadow-md transition-all">
+              <Building2 className="w-7 h-7 text-purple-600 mb-3" />
+              <h3 className="font-bold text-slate-900 text-sm mb-1">3. Institutional Email</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Domain-authenticated email (@iisc.ac.in, @iitb.ac.in) and department registry validation.
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:shadow-md transition-all">
+              <FileCheck2 className="w-7 h-7 text-amber-600 mb-3" />
+              <h3 className="font-bold text-slate-900 text-sm mb-1">4. PhD Candidacy</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Doctoral registration order, thesis committee approval, and fellowship awards.
+              </p>
+            </div>
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:shadow-md transition-all">
+              <BookOpen className="w-7 h-7 text-cyan-600 mb-3" />
+              <h3 className="font-bold text-slate-900 text-sm mb-1">5. Research Record</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Validated ORCID iD, Google Scholar profile, and peer-reviewed DOI publications.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* STARSKY RESEARCH PASSPORT SHOWCASE */}
+      <section className="py-24 bg-gradient-to-b from-[#202124] to-slate-900 text-white border-b border-[#33353A]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <div className="lg:col-span-6 space-y-6">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-400/30 text-blue-300 text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                <span>Next-Gen Academic Portfolio</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                STARSKY Research Passport
+              </h2>
+              <p className="text-slate-300 text-base leading-relaxed">
+                A single verified academic passport showcasing your peer-reviewed publications,
+                supervision credentials, funded fellowships, and verified research endorsements.
+                Shareable publicly or exportable as a clean academic CV.
+              </p>
+              <div className="flex flex-wrap gap-4 pt-2">
+                <Link
+                  href="/passport/ananya-raghavan"
+                  className="px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors inline-flex items-center gap-2 shadow-md"
+                >
+                  <span>Explore Live Passport Preview</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  href="/register"
+                  className="px-6 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-sm transition-colors"
+                >
+                  Create Your Passport
+                </Link>
+              </div>
+            </div>
+
+            {/* Mock Passport Card */}
+            <div className="lg:col-span-6">
+              <div className="bg-white rounded-3xl p-6 sm:p-8 text-slate-800 shadow-2xl border border-slate-200/80">
+                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                      STARSKY Research Passport
+                    </span>
+                  </div>
+                  <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200">
+                    <CheckCircle2 className="w-3 h-3 text-blue-600" />
+                    <span>5/5 Verified</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 mt-6">
+                  <img
+                    src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80"
+                    alt="Scholar Preview"
+                    className="w-16 h-16 rounded-2xl object-cover border-2 border-blue-600 shrink-0"
+                  />
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900">Ananya Raghavan</h3>
+                    <p className="text-xs text-blue-600 font-semibold">
+                      PhD Fellow in Machine Learning • IISc Bengaluru
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Prime Minister's Research Fellow (PMRF) • NeurIPS 2025
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3 my-6 text-center">
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <div className="text-lg font-extrabold text-slate-900">14</div>
+                    <div className="text-[10px] text-slate-500 font-medium">Collaborations</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <div className="text-lg font-extrabold text-blue-600">42</div>
+                    <div className="text-[10px] text-slate-500 font-medium">Citations</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <div className="text-lg font-extrabold text-emerald-600">180+</div>
+                    <div className="text-[10px] text-slate-500 font-medium">Mentorship Hrs</div>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex justify-between items-center text-xs">
+                  <span className="text-slate-500 font-mono text-[11px]">passport/ananya-raghavan</span>
+                  <Link
+                    href="/passport/ananya-raghavan"
+                    className="text-blue-600 font-bold hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>View Academic Portfolio</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* PREMIER CAMPUS PARTNERS */}
+      <section className="py-20 bg-white border-b border-[#E5E7EB]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
+              Institutional Network
+            </span>
+            <h2 className="text-3xl font-extrabold text-[#202124] mt-2">
+              Premier Verified Campus Partners
+            </h2>
+            <p className="text-sm text-[#666666] mt-2">
+              Doctoral candidates and research labs from India's top academic institutes collaborate through STARSKY.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 text-center hover:border-blue-500 hover:bg-white transition-all">
+              <Building2 className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+              <h4 className="font-bold text-slate-900 text-xs">IISc Bengaluru</h4>
+              <span className="text-[10px] text-slate-500 block mt-1">24+ Verified Scholars</span>
+            </div>
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 text-center hover:border-blue-500 hover:bg-white transition-all">
+              <Building2 className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+              <h4 className="font-bold text-slate-900 text-xs">IIT Bombay</h4>
+              <span className="text-[10px] text-slate-500 block mt-1">18+ Verified Scholars</span>
+            </div>
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 text-center hover:border-blue-500 hover:bg-white transition-all">
+              <Building2 className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+              <h4 className="font-bold text-slate-900 text-xs">TIFR Mumbai</h4>
+              <span className="text-[10px] text-slate-500 block mt-1">12+ Verified Fellows</span>
+            </div>
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 text-center hover:border-blue-500 hover:bg-white transition-all">
+              <Building2 className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+              <h4 className="font-bold text-slate-900 text-xs">AIIMS New Delhi</h4>
+              <span className="text-[10px] text-slate-500 block mt-1">15+ Medical Fellows</span>
+            </div>
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 text-center hover:border-blue-500 hover:bg-white transition-all">
+              <Building2 className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+              <h4 className="font-bold text-slate-900 text-xs">NLSIU Bengaluru</h4>
+              <span className="text-[10px] text-slate-500 block mt-1">9+ Law Scholars</span>
+            </div>
+          </div>
+
+          <div className="mt-8 text-center">
+            <Link
+              href="/institutions"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:underline"
+            >
+              <span>Explore Institutional Partnerships Portal</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <p className="text-[11px] text-slate-400 mt-3 italic">
+              * Illustrative partner directory for platform demonstration. University names and trademarks belong to their respective institutions.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* STARSKY KNOWLEDGE HUB SHOWCASE */}
+      <section className="py-24 bg-[#F7F8FA] border-b border-[#E5E7EB]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
+                Academic Insights & Methodology
+              </span>
+              <h2 className="text-3xl font-extrabold text-[#202124] mt-2">
+                From the STARSKY Knowledge Hub
+              </h2>
+              <p className="text-base text-[#666666] mt-2 max-w-2xl">
+                Peer-reviewed roadmaps, graduate research guides, and doctoral methodology articles.
+              </p>
+            </div>
+            <Link
+              href="/knowledge-hub"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors shrink-0"
+            >
+              <span>Explore All 12 Categories</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white p-7 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between">
+              <div className="space-y-3 mb-6">
+                <span className="px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-bold uppercase">
+                  AI & Data Science
+                </span>
+                <Link
+                  href="/knowledge-hub/undergraduate-to-first-author-neurips-roadmap"
+                  className="block font-bold text-slate-900 text-lg hover:text-blue-600 transition-colors leading-snug"
+                >
+                  From Undergraduate Curiosity to First-Author NeurIPS
+                </Link>
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                  An actionable roadmap on structuring computational experiments, reproducible ablations, and partnering with doctoral mentors.
+                </p>
+              </div>
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>By Ananya Raghavan (IISc)</span>
+                <span>8 min read</span>
+              </div>
+            </div>
+
+            <div className="bg-white p-7 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between">
+              <div className="space-y-3 mb-6">
+                <span className="px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-bold uppercase">
+                  Healthcare & Life Sciences
+                </span>
+                <Link
+                  href="/knowledge-hub/demystifying-3d-medical-imaging-radiomics"
+                  className="block font-bold text-slate-900 text-lg hover:text-blue-600 transition-colors leading-snug"
+                >
+                  Demystifying 3D Medical Imaging Biomarkers with Deep Radiomics
+                </Link>
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                  Volumetric MRI segmentation, clinical annotation pitfalls, and tensor representations in clinical oncology.
+                </p>
+              </div>
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>By Dr. Meera Krishnan (AIIMS)</span>
+                <span>10 min read</span>
+              </div>
+            </div>
+
+            <div className="bg-white p-7 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between">
+              <div className="space-y-3 mb-6">
+                <span className="px-2.5 py-0.5 rounded bg-purple-50 text-purple-700 text-[11px] font-bold uppercase">
+                  Law & Technology
+                </span>
+                <Link
+                  href="/knowledge-hub/governing-generative-ai-comparative-analysis"
+                  className="block font-bold text-slate-900 text-lg hover:text-blue-600 transition-colors leading-snug"
+                >
+                  Governing Generative AI: Comparative Analysis of the EU AI Act
+                </Link>
+                <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                  Foundational model copyright, algorithmic transparency, and training data compliance across global jurisdictions.
+                </p>
+              </div>
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>By Arjun Chatterjee (NLSIU)</span>
+                <span>12 min read</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SUCCESS STORIES SHOWCASE */}
+      <section className="py-24 bg-white border-b border-[#E5E7EB]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#2563EB] text-xs font-semibold mb-3">
+                <Trophy className="w-3.5 h-3.5" />
+                <span>Collaboration Milestones</span>
+              </div>
+              <h2 className="text-3xl font-extrabold text-[#202124]">
+                Research Mentorship Success Stories
+              </h2>
+              <p className="text-sm text-[#666666] mt-2 max-w-2xl">
+                Discover how undergraduate student co-authors and doctoral researchers collaborate
+                through STARSKY to achieve breakthrough workshop publications, grants, and placements.
+              </p>
+            </div>
+            <Link
+              href="/success-stories"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-[#2563EB] text-white text-xs font-semibold transition-all shrink-0"
+            >
+              <span>View All Success Stories</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">
+                  Engineering & CS
+                </span>
+                <h3 className="font-bold text-slate-900 text-base mt-3 mb-2 leading-snug">
+                  From Semester Project to Published NeurIPS Paper
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed mb-4">
+                  Devavrat connected with an IISc doctoral researcher on STARSKY to implement graph neural networks, earning workshop co-authorship.
+                </p>
+              </div>
+              <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-800">Devavrat M. (NITK)</span>
+                <span className="text-emerald-700 font-semibold text-[11px]">NeurIPS 2025</span>
+              </div>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">
+                  Life Sciences & Medicine
+                </span>
+                <h3 className="font-bold text-slate-900 text-base mt-3 mb-2 leading-snug">
+                  Accelerating Cryo-EM Protein Structure Reconstruction
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed mb-4">
+                  Doctoral candidate recruited two student CUDA programmers through STARSKY, shaving four months off high-resolution image filtering.
+                </p>
+              </div>
+              <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-800">Dr. Ananya R. (IISc)</span>
+                <span className="text-emerald-700 font-semibold text-[11px]">4-Month Acceleration</span>
+              </div>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">
+                  Physical Sciences
+                </span>
+                <h3 className="font-bold text-slate-900 text-base mt-3 mb-2 leading-snug">
+                  Multi-Campus Quantum Simulation Benchmarking
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed mb-4">
+                  Joint team from IIT Bombay and BITS Pilani collaborated remotely on NISQ error mitigation, winning Best Poster at the National Physics Symposium.
+                </p>
+              </div>
+              <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-800">Kavya & Tushar (IITB / BITS)</span>
+                <span className="text-emerald-700 font-semibold text-[11px]">National Symposium</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>

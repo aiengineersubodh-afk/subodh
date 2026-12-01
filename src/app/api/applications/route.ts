@@ -93,13 +93,14 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (session.user.role === "scholar") {
-    if (!session.scholarProfile) {
+  if (session.user.role === "scholar" || session.user.role === "faculty") {
+    const researcherProfile = session.scholarProfile || session.facultyProfile;
+    if (!researcherProfile) {
       return NextResponse.json({ applications: [] });
     }
     const scholarApps = allEnriched.filter(
       (item) =>
-        item.application.scholar_profile_id === session.scholarProfile!.id &&
+        item.application.scholar_profile_id === researcherProfile.id &&
         (!internshipId || item.application.internship_id === internshipId)
     );
     return NextResponse.json({ applications: scholarApps });
@@ -253,22 +254,29 @@ export async function POST(req: NextRequest) {
 
       db.internship_applications.unshift(newApp);
 
+      const recipientUser = db.profiles.find((p) => p.id === scholar.profile_id);
+      const isFaculty = recipientUser?.role === "faculty";
+
       // 1. Notify Student
       createNotification(db, {
         recipient_profile_id: authenticatedUserId,
         title: "Application Submitted Successfully",
-        message: `Your application for '${internship.title}' has been sent to the PhD scholar.`,
+        message: `Your application for '${internship.title}' has been sent to ${
+          isFaculty ? "the faculty supervisor" : "the PhD scholar"
+        }.`,
         type: "success",
         link_url: "/dashboard/student/applications",
       });
 
-      // 2. Notify PhD Scholar
+      // 2. Notify PhD Scholar or Faculty Member
       createNotification(db, {
         recipient_profile_id: scholar.profile_id,
         title: "New Research Internship Application",
         message: `${newApp.student_full_name} (${newApp.college_university}) applied for '${internship.title}'.`,
         type: "info",
-        link_url: "/dashboard/scholar/applications",
+        link_url: isFaculty
+          ? "/dashboard/faculty/applications"
+          : "/dashboard/scholar/applications",
       });
 
       logActivity(db, {
@@ -337,6 +345,10 @@ export async function PATCH(req: NextRequest) {
       scholar_private_notes,
       is_reported,
       report_reason,
+      interview_scheduled_at,
+      interview_meeting_link,
+      interview_notes,
+      rejection_reason,
     } = body;
 
     if (!applicationId) {
@@ -415,8 +427,8 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: true, application: app });
     }
 
-    // PhD Scholar or Admin Application Management Flow
-    if (session.user.role === "scholar") {
+    // PhD Scholar, Faculty or Admin Application Management Flow
+    if (session.user.role === "scholar" || session.user.role === "faculty") {
       if (!scholar || scholar.profile_id !== session.user.id) {
         return NextResponse.json(
           {
@@ -429,9 +441,11 @@ export async function PATCH(req: NextRequest) {
     }
 
     const validStatuses: ApplicationStatus[] = [
+      "Draft",
       "Submitted",
       "Under Review",
       "Shortlisted",
+      "Interview Scheduled",
       "Accepted",
       "Rejected",
       "Withdrawn",
@@ -441,20 +455,30 @@ export async function PATCH(req: NextRequest) {
       const oldStatus = app.status;
       app.status = status;
 
+      if (interview_scheduled_at !== undefined) app.interview_scheduled_at = interview_scheduled_at;
+      if (interview_meeting_link !== undefined) app.interview_meeting_link = interview_meeting_link;
+      if (interview_notes !== undefined) app.interview_notes = interview_notes;
+      if (rejection_reason !== undefined) app.rejection_reason = rejection_reason;
+
       if (student && oldStatus !== status) {
         const notifType =
-          status === "Accepted" || status === "Shortlisted"
+          status === "Accepted" || status === "Shortlisted" || status === "Interview Scheduled"
             ? "success"
             : status === "Rejected"
             ? "error"
             : "info";
 
+        let notifMsg = `Your application for '${internship?.title || "Research Opportunity"}' has been updated to '${status}'.`;
+        if (status === "Interview Scheduled" && interview_scheduled_at) {
+          notifMsg += ` Interview scheduled for: ${new Date(interview_scheduled_at).toLocaleString()}.${interview_meeting_link ? ` Link: ${interview_meeting_link}` : ""}`;
+        } else if (status === "Rejected" && rejection_reason) {
+          notifMsg += ` Feedback: ${rejection_reason}`;
+        }
+
         createNotification(db, {
           recipient_profile_id: student.profile_id,
           title: `Application ${status}`,
-          message: `Your application for '${
-            internship?.title || "Research Internship"
-          }' has been updated to '${status}'.`,
+          message: notifMsg,
           type: notifType,
           link_url: "/dashboard/student/applications",
         });

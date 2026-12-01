@@ -400,10 +400,15 @@ export default function InternshipDetailsPage() {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
-                      Doctoral Research Mentor
+                      {scholarUser.role === "faculty"
+                        ? "Faculty Supervisor & Research Lead"
+                        : "Doctoral Research Mentor"}
                     </span>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-[#2563EB]/30 text-[10px] font-semibold text-[#2563EB]">
-                      <ShieldCheck className="w-3 h-3" /> Verified PhD Scholar
+                      <ShieldCheck className="w-3 h-3" />{" "}
+                      {scholarUser.role === "faculty"
+                        ? "Verified Faculty Member"
+                        : "Verified PhD Scholar"}
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-[#202124]">
@@ -412,6 +417,7 @@ export default function InternshipDetailsPage() {
                   <p className="text-xs text-[#666666] flex items-center gap-1.5">
                     <Building2 className="w-3.5 h-3.5 text-[#2563EB]" />
                     <span>
+                      {scholar.designation ? `${scholar.designation} • ` : ""}
                       {scholar.university_institution} • {scholar.department}
                     </span>
                   </p>
