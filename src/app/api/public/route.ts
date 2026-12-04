@@ -7,6 +7,7 @@ import {
   getEnrichedScholars,
   getStudentApplicationMap,
   hasActivePremiumAccess,
+  isRoleEligibleForInternship,
   readDb,
   writeDb,
 } from "@/lib/db";
@@ -30,9 +31,11 @@ export async function GET(req: NextRequest) {
     .filter((p) => p.is_active)
     .sort((a, b) => a.display_order - b.display_order);
 
-  // Derive authenticated student's existing applications keyed by internship_id
+  // Derive authenticated applicant's existing applications keyed by internship_id (Student, PhD Scholar, or Faculty)
   const studentApplications =
-    session?.user.role === "student"
+    session?.user.role === "student" ||
+    session?.user.role === "scholar" ||
+    session?.user.role === "faculty"
       ? getStudentApplicationMap(session.user.id)
       : {};
 
@@ -41,17 +44,23 @@ export async function GET(req: NextRequest) {
     const enrichedInternship = getEnrichedInternshipById(internshipId, false);
     if (!enrichedInternship) {
       return NextResponse.json(
-        { error: "Research internship not found." },
+        { error: "Research opportunity not found." },
         { status: 404 }
       );
     }
-    const scholarDetails = enrichedInternship.scholar?.id
-      ? getEnrichedScholarById(enrichedInternship.scholar.id, false)
-      : null;
+    const scholarDetails =
+      enrichedInternship.providerType !== "institution" && enrichedInternship.scholar?.id
+        ? getEnrichedScholarById(enrichedInternship.scholar.id, false)
+        : null;
+
+    const isEligible = session
+      ? isRoleEligibleForInternship(enrichedInternship.internship, session.user.role)
+      : true;
 
     return NextResponse.json({
       internship: enrichedInternship,
       scholarDetails,
+      isEligible,
       studentApplication: studentApplications[internshipId] || null,
       studentApplications,
       isPremiumUnlocked,
@@ -104,7 +113,17 @@ export async function GET(req: NextRequest) {
   const lockedScholars: EnrichedScholar[] = [];
   const lockedScholarPreviews: LockedScholarPreview[] = [];
 
-  const internships = getEnrichedInternships(true);
+  const allPublicInternships = getEnrichedInternships(true);
+  // Show only opportunities for which the logged-in applicant role (student/scholar/faculty) is eligible
+  const internships =
+    session &&
+    (session.user.role === "student" ||
+      session.user.role === "scholar" ||
+      session.user.role === "faculty")
+      ? allPublicInternships.filter((item) =>
+          isRoleEligibleForInternship(item.internship, session.user.role)
+        )
+      : allPublicInternships;
   const careers = db.career_listings.filter((c) => c.is_published);
   const testimonials = db.testimonials
     .filter((t) => t.is_featured)

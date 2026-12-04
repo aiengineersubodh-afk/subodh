@@ -117,14 +117,44 @@ export default function InternshipDetailsPage() {
         setResumeUrl(sp.resume_url || "/sample-documents/student-cv.pdf");
         setPortfolioUrl(sp.portfolio_url || "");
         setLinkedinUrl(sp.linkedin_url || "");
+      } else if (session.scholarProfile || session.facultyProfile) {
+        const rp = (session.facultyProfile || session.scholarProfile)!;
+        setCollege(rp.university_institution || "");
+        setDegree(
+          session.user.role === "faculty"
+            ? rp.designation || rp.highest_qualification || "Faculty / Professor"
+            : "Ph.D. Scholar"
+        );
+        setDepartment(rp.department || "");
+        setAcademicYear(
+          session.user.role === "faculty"
+            ? `${rp.years_of_experience || 5}+ Years Experience`
+            : `PhD Cohort ${rp.enrollment_year}`
+        );
+        setResearchInterests(rp.research_interests || []);
+        setTechnicalSkills(rp.technical_skills || []);
+        setRelevantExp(rp.current_research_topic || rp.biography || "");
+        setResumeUrl(rp.personal_website_url || "/sample-documents/student-cv.pdf");
+        setPortfolioUrl(rp.google_scholar_url || rp.personal_website_url || "");
+        setLinkedinUrl(rp.linkedin_url || "");
       }
     }
   }, [session]);
 
   const existingApp = data ? studentApplications[data.internship.id] : null;
+  const targetAudiences =
+    data?.internship.target_audiences && data.internship.target_audiences.length > 0
+      ? data.internship.target_audiences
+      : ["student"];
+  const canCurrentRoleApply =
+    !session ||
+    ((session.user.role === "student" ||
+      session.user.role === "scholar" ||
+      session.user.role === "faculty") &&
+      targetAudiences.includes(session.user.role));
 
   useEffect(() => {
-    if (!loading && data && shouldAutoOpen && session && session.user.role === "student") {
+    if (!loading && data && shouldAutoOpen && session && canCurrentRoleApply) {
       if (!existingApp || existingApp.application.status === "Withdrawn") {
         setSubmitError("");
         setSubmitSuccess(false);
@@ -132,16 +162,19 @@ export default function InternshipDetailsPage() {
         setApplyModalOpen(true);
       }
     }
-  }, [loading, data, shouldAutoOpen, session, existingApp]);
+  }, [loading, data, shouldAutoOpen, session, existingApp, canCurrentRoleApply]);
 
   const handleOpenApplyModal = () => {
     if (!session) {
       router.push(`/login?redirect=${encodeURIComponent(`/internships/${internshipId}?apply=true`)}`);
       return;
     }
-    if (session.user.role !== "student") {
+    if (!canCurrentRoleApply) {
+      const eligibleLabels = targetAudiences
+        .map((a) => (a === "student" ? "Students" : a === "scholar" ? "PhD Scholars" : "Faculty / Professors"))
+        .join(", ");
       alert(
-        "Only registered Student accounts can submit internship applications."
+        `This opportunity is open exclusively to: ${eligibleLabels}. Your current account role (${session.user.role}) is not eligible to apply.`
       );
       return;
     }
@@ -263,7 +296,8 @@ export default function InternshipDetailsPage() {
     );
   }
 
-  const { internship, scholar, scholarUser, domain } = data;
+  const { internship, scholar, scholarUser, domain, providerType, institution } = data;
+  const isInstitutionalOpp = providerType === "institution" || Boolean(institution);
 
   return (
     <div className="bg-[#F7F8FA] min-h-screen py-10">
@@ -282,17 +316,31 @@ export default function InternshipDetailsPage() {
           >
             <ArrowLeft className="w-4 h-4" /> Back to Open Internships
           </Link>
-          <Link
-            href={
-              session
-                ? `/scholars/${scholar.id}`
-                : `/login?redirect=${encodeURIComponent(`/scholars/${scholar.id}`)}`
-            }
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:underline"
-          >
-            <span>View Full PhD Scholar Profile</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </Link>
+          {isInstitutionalOpp ? (
+            <Link
+              href="/institutions"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:underline"
+            >
+              <span>View Institutional Partner Network</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          ) : (
+            <Link
+              href={
+                session
+                  ? `/scholars/${scholar.id}`
+                  : `/login?redirect=${encodeURIComponent(`/scholars/${scholar.id}`)}`
+              }
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:underline"
+            >
+              <span>
+                {scholarUser.role === "faculty"
+                  ? "View Full Faculty Profile"
+                  : "View Full PhD Scholar Profile"}
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          )}
         </div>
 
         {/* Main Internship Details Card */}
@@ -300,12 +348,30 @@ export default function InternshipDetailsPage() {
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-5 border-b border-[#E5E7EB] pb-6">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-md bg-purple-50 border border-purple-200 text-xs font-bold text-purple-700">
+                  {isInstitutionalOpp
+                    ? "Institutional Opportunity"
+                    : scholarUser.role === "faculty"
+                    ? "Faculty Opportunity"
+                    : "PhD Scholar Opportunity"}
+                </span>
+                {internship.opportunity_type && (
+                  <span className="px-2.5 py-1 rounded-md bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-700">
+                    {internship.opportunity_type}
+                  </span>
+                )}
                 <span className="px-2.5 py-1 rounded-md bg-[#EFF6FF] border border-[#2563EB]/30 text-xs font-semibold text-[#2563EB]">
                   {domain?.name || scholar.research_field} •{" "}
                   {scholar.specialization}
                 </span>
                 <span className="px-2.5 py-1 rounded-md bg-[#F7F8FA] border border-[#E5E7EB] text-xs font-semibold text-[#202124]">
                   {internship.mode}
+                </span>
+                <span className="px-2.5 py-1 rounded-md bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
+                  Eligible:{" "}
+                  {targetAudiences
+                    .map((a) => (a === "student" ? "Students" : a === "scholar" ? "PhD Scholars" : "Faculty"))
+                    .join(", ")}
                 </span>
                 <span className="px-2.5 py-1 rounded-md bg-green-50 border border-green-200 text-xs font-semibold text-green-700">
                   {internship.available_positions} Positions Open

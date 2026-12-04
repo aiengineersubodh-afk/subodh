@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import {
   AccountRole,
   AdminRoleRecord,
+  Institution,
+  InstitutionMember,
   PhdScholarProfile,
   Profile,
   StudentProfile,
@@ -68,6 +70,8 @@ export interface SessionContext {
   studentProfile?: StudentProfile;
   scholarProfile?: PhdScholarProfile;
   facultyProfile?: PhdScholarProfile;
+  institutionProfile?: Institution;
+  institutionMembership?: InstitutionMember;
   adminRole?: AdminRoleRecord;
   subscription?: UserSubscription | null;
   hasPremiumAccess: boolean;
@@ -113,6 +117,22 @@ export async function getSessionContext(): Promise<SessionContext | null> {
       ? db.phd_scholar_profiles.find((s) => s.profile_id === profile.id)
       : undefined;
 
+  const institutionMembership = (db.institution_members || []).find(
+    (m) => m.profile_id === profile.id && m.is_active
+  );
+
+  const institutionProfile =
+    profile.role === "institution"
+      ? (db.institutions || []).find(
+          (inst) =>
+            inst.owner_profile_id === profile.id ||
+            (institutionMembership && inst.id === institutionMembership.institution_id) ||
+            inst.contact_person_email.toLowerCase() === profile.email.toLowerCase()
+        )
+      : institutionMembership
+      ? (db.institutions || []).find((inst) => inst.id === institutionMembership.institution_id)
+      : undefined;
+
   const adminRole =
     profile.role === "admin"
       ? db.admin_roles.find((a) => a.profile_id === profile.id)
@@ -132,6 +152,8 @@ export async function getSessionContext(): Promise<SessionContext | null> {
     studentProfile,
     scholarProfile,
     facultyProfile,
+    institutionProfile,
+    institutionMembership,
     adminRole,
     subscription,
     hasPremiumAccess,

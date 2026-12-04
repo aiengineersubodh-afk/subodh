@@ -78,11 +78,13 @@ export async function middleware(req: NextRequest) {
         const isTargetingAdmin =
           redirectParam.startsWith("/admin") && redirectParam !== "/admin/login";
         const isTargetingFaculty = redirectParam.startsWith("/dashboard/faculty");
+        const isTargetingInstitution = redirectParam.startsWith("/dashboard/institution");
         const isTargetingScholar = redirectParam.startsWith("/dashboard/scholar");
         const isTargetingStudent = redirectParam.startsWith("/dashboard/student");
 
         const getDashboard = (r: string) => {
           if (r === "admin") return "/admin";
+          if (r === "institution") return "/dashboard/institution";
           if (r === "faculty") return "/dashboard/faculty";
           if (r === "scholar") return "/dashboard/scholar";
           return "/dashboard/student";
@@ -91,7 +93,10 @@ export async function middleware(req: NextRequest) {
         if (isTargetingAdmin && payload.role !== "admin") {
           return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
         }
-        if (isTargetingFaculty && payload.role !== "faculty") {
+        if (isTargetingInstitution && payload.role !== "institution" && payload.role !== "admin") {
+          return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
+        }
+        if (isTargetingFaculty && payload.role !== "faculty" && payload.role !== "admin") {
           return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
         }
         if (isTargetingScholar && payload.role !== "scholar") {
@@ -106,6 +111,8 @@ export async function middleware(req: NextRequest) {
       let dashboardUrl = "/dashboard/student";
       if (payload.role === "admin") {
         dashboardUrl = "/admin";
+      } else if (payload.role === "institution") {
+        dashboardUrl = "/dashboard/institution";
       } else if (payload.role === "faculty") {
         dashboardUrl = "/dashboard/faculty";
       } else if (payload.role === "scholar") {
@@ -140,6 +147,7 @@ export async function middleware(req: NextRequest) {
   if (payload) {
     const getDashboard = (r: string) => {
       if (r === "admin") return "/admin";
+      if (r === "institution") return "/dashboard/institution";
       if (r === "faculty") return "/dashboard/faculty";
       if (r === "scholar") return "/dashboard/scholar";
       return "/dashboard/student";
@@ -162,6 +170,11 @@ export async function middleware(req: NextRequest) {
 
     // Protect /dashboard/student from non-student users
     if (pathname.startsWith("/dashboard/student") && payload.role !== "student") {
+      return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
+    }
+
+    // Protect /onboarding/institution from non-institution users
+    if (pathname.startsWith("/onboarding/institution") && payload.role !== "institution" && payload.role !== "admin") {
       return NextResponse.redirect(new URL(getDashboard(payload.role), req.url));
     }
   }

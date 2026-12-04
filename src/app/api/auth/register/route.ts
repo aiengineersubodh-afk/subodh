@@ -36,7 +36,12 @@ export async function POST(req: NextRequest) {
     const data = parsed.data;
 
     // Additional defense against role tampering
-    if (data.role !== "student" && data.role !== "scholar" && data.role !== "faculty") {
+    if (
+      data.role !== "student" &&
+      data.role !== "scholar" &&
+      data.role !== "faculty" &&
+      data.role !== "institution"
+    ) {
       return NextResponse.json(
         { error: "Invalid role selected for registration." },
         { status: 400 }
@@ -84,7 +89,9 @@ export async function POST(req: NextRequest) {
       password_hash: hashPassword(data.password),
       full_name: data.full_name.trim(),
       avatar_url:
-        data.role === "faculty"
+        data.role === "institution"
+          ? "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=400&q=80"
+          : data.role === "faculty"
           ? "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80"
           : data.role === "scholar"
           ? "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80"
@@ -158,28 +165,115 @@ export async function POST(req: NextRequest) {
 
     db.profiles.push(newProfile);
 
+    // Pre-create initial Institution record and owner membership when registering as Institution
+    if (data.role === "institution") {
+      db.institutions = db.institutions || [];
+      db.institution_members = db.institution_members || [];
+      const emailDomain = data.email.trim().split("@")[1] || "institution.edu";
+      const baseSlug = data.full_name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+      const uniqueSuffix = crypto.randomUUID().slice(0, 6);
+      const instId = `inst-${uniqueSuffix}`;
+      const code = (
+        data.full_name
+          .trim()
+          .replace(/[^A-Za-z]/g, "")
+          .slice(0, 4)
+          .toUpperCase() || "INST"
+      ) + uniqueSuffix.slice(0, 2).toUpperCase();
+
+      db.institutions.push({
+        id: instId,
+        owner_profile_id: profileId,
+        name: data.full_name.trim(),
+        slug: `${baseSlug}-${uniqueSuffix}`,
+        code,
+        type:
+          (data.institution_type as
+            | "University"
+            | "Research Institute"
+            | "College"
+            | "Corporate Lab"
+            | "Research Organization") || "University",
+        country: data.country.trim(),
+        state: data.state.trim(),
+        city: data.city.trim(),
+        website_url: data.website_url?.trim() || "",
+        description: "",
+        domain_email_suffix: emailDomain,
+        accreditation: "Pending Verification",
+        verification_status: "pending",
+        tier: "Standard",
+        contact_person_name: data.contact_person_name?.trim() || data.full_name.trim(),
+        contact_designation: data.contact_designation?.trim() || "Institutional Administrator",
+        contact_person_email: data.email.trim(),
+        contact_person_phone: data.phone.trim(),
+        departments: [],
+        research_domains: [],
+        active_scholars_count: 0,
+        active_internships_count: 0,
+        created_at: now,
+        updated_at: now,
+      });
+
+      db.institution_members.push({
+        id: `imem-${crypto.randomUUID().slice(0, 8)}`,
+        institution_id: instId,
+        profile_id: profileId,
+        role: "owner",
+        department: "Administration",
+        title: data.contact_designation?.trim() || "Primary Account Owner",
+        is_active: true,
+        joined_at: now,
+        created_at: now,
+      });
+    }
+
     // Welcome notification
+    const roleLabel =
+      data.role === "institution"
+        ? "Institution"
+        : data.role === "faculty"
+        ? "Faculty / Professor"
+        : data.role === "scholar"
+        ? "PhD Scholar"
+        : "Student";
+
     createNotification(db, {
       recipient_profile_id: profileId,
       title: "Welcome to STARSKY!",
       message:
-        data.role === "scholar"
+        data.role === "institution"
+          ? "Complete your Institutional profile to publish research opportunities and manage team members."
+          : data.role === "faculty"
+          ? "Complete your Faculty research profile to publish opportunities for students and PhD scholars."
+          : data.role === "scholar"
           ? "Complete your PhD Scholar research profile to publish internships and mentor students."
           : "Complete your Student academic profile to explore researchers and apply for internships.",
       type: "info",
-      link_url: data.role === "scholar" ? "/onboarding/scholar" : "/onboarding/student",
+      link_url:
+        data.role === "institution"
+          ? "/onboarding/institution"
+          : data.role === "faculty"
+          ? "/onboarding/faculty"
+          : data.role === "scholar"
+          ? "/onboarding/scholar"
+          : "/onboarding/student",
     });
 
-    // Notify Admins if a new PhD Scholar registers
-    if (data.role === "scholar") {
+    // Notify Admins if a new Scholar, Faculty, or Institution registers
+    if (data.role === "scholar" || data.role === "faculty" || data.role === "institution") {
       const admins = db.profiles.filter((p) => p.role === "admin" && p.status === "active");
       for (const admin of admins) {
         createNotification(db, {
           recipient_profile_id: admin.id,
-          title: "New PhD Scholar Registration",
-          message: `${newProfile.full_name} (${newProfile.email}) registered as a PhD Scholar.`,
+          title: `New ${roleLabel} Registration`,
+          message: `${newProfile.full_name} (${newProfile.email}) registered as ${roleLabel}.`,
           type: "warning",
-          link_url: "/admin/scholars",
+          link_url: data.role === "institution" ? "/admin?section=institutions" : "/admin/scholars",
         });
       }
     }
@@ -188,7 +282,7 @@ export async function POST(req: NextRequest) {
       actor_profile_id: profileId,
       actor_name: newProfile.full_name,
       actor_role: newProfile.role,
-      action: `Registered as ${newProfile.role === "scholar" ? "PhD Scholar" : "Student"}`,
+      action: `Registered as ${roleLabel}`,
       entity_type: "profiles",
       entity_id: profileId,
       details: `New ${newProfile.role} account created (${newProfile.email}).`,
@@ -198,7 +292,9 @@ export async function POST(req: NextRequest) {
 
     const token = createSignedToken(profileId, newProfile.role);
     const redirectUrl =
-      newProfile.role === "faculty"
+      newProfile.role === "institution"
+        ? "/onboarding/institution"
+        : newProfile.role === "faculty"
         ? "/onboarding/faculty"
         : newProfile.role === "scholar"
         ? "/onboarding/scholar"

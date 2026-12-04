@@ -104,6 +104,10 @@ export async function POST(req: NextRequest) {
           body.highest_qualification !== undefined
             ? String(body.highest_qualification)
             : existing?.highest_qualification || "Ph.D.",
+        years_of_experience:
+          body.years_of_experience !== undefined
+            ? Number(body.years_of_experience) || 0
+            : existing?.years_of_experience || 0,
         research_field: draftDomainName,
         specialization: draftSpecName,
         domain_id: body.domain_id ? String(body.domain_id) : existing?.domain_id || "",
@@ -229,6 +233,7 @@ export async function POST(req: NextRequest) {
       department: data.department.trim(),
       designation: data.designation.trim(),
       highest_qualification: data.highest_qualification || "Ph.D.",
+      years_of_experience: data.years_of_experience ?? existing?.years_of_experience ?? 0,
       research_field: domain.name,
       specialization: specialization.name,
       domain_id: domain.id,

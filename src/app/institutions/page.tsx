@@ -135,12 +135,18 @@ export default function InstitutionsLandingPage() {
           </p>
 
           <div className="flex flex-wrap justify-center gap-4">
-            <a
-              href="#enquiry-form"
+            <Link
+              href="/register?role=institution"
               className="px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-lg hover:shadow-blue-500/20 text-sm transition-all inline-flex items-center gap-2"
             >
-              <span>Request Partnership Consultation</span>
+              <span>Create Institution Account</span>
               <ArrowRight className="w-4 h-4" />
+            </Link>
+            <a
+              href="#enquiry-form"
+              className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold text-sm transition-all inline-flex items-center gap-2"
+            >
+              <span>Request Partnership Consultation</span>
             </a>
             <Link
               href="/dashboard/institution"
@@ -154,8 +160,8 @@ export default function InstitutionsLandingPage() {
       </section>
 
       {/* Institutional Pillars */}
-      <section className="py-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16">
+      <section id="universities" className="py-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-28">
+        <div id="labs" className="text-center max-w-3xl mx-auto mb-16">
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-4">
             Why Premier Institutions Partner with STARSKY
           </h2>
@@ -208,7 +214,7 @@ export default function InstitutionsLandingPage() {
       </section>
 
       {/* Featured Institutional Partners */}
-      <section className="bg-slate-100 py-20 border-y border-slate-200">
+      <section id="tiers" className="bg-slate-100 py-20 border-y border-slate-200 scroll-mt-28">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold mb-3">

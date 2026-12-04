@@ -85,6 +85,10 @@ function ExploreContent() {
   const [availabilityOnly, setAvailabilityOnly] = useState<boolean>(false);
   const [modeFilter, setModeFilter] = useState<string>("");
   const [skillFilter, setSkillFilter] = useState<string>("");
+  const [opportunityTypeFilter, setOpportunityTypeFilter] = useState<string>("");
+  const [audienceFilter, setAudienceFilter] = useState<string>("");
+  const [providerFilter, setProviderFilter] = useState<string>("");
+  const [deadlineFilter, setDeadlineFilter] = useState<string>("");
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 6;
 
@@ -497,15 +501,42 @@ function ExploreContent() {
 
   // Filtered Internships
   const filteredInternships = useMemo(() => {
-    return internships.filter(({ internship, scholar, scholarUser, domain, specialization }) => {
+    return internships.filter(({ internship, scholar, scholarUser, providerType, institution, domain, specialization }) => {
       if (selectedDomainId && internship.domain_id !== selectedDomainId)
         return false;
       if (selectedSpecId && internship.specialization_id !== selectedSpecId)
         return false;
       if (modeFilter && internship.mode !== modeFilter) return false;
+      if (opportunityTypeFilter) {
+        const oppT = (internship.opportunity_type || "Research Internship").toLowerCase();
+        if (!oppT.includes(opportunityTypeFilter.toLowerCase())) return false;
+      }
+      if (audienceFilter) {
+        const auds =
+          internship.target_audiences && internship.target_audiences.length > 0
+            ? internship.target_audiences
+            : ["student"];
+        if (!auds.includes(audienceFilter as "student" | "scholar" | "faculty")) return false;
+      }
+      if (providerFilter) {
+        const resolvedProvider =
+          providerType ||
+          internship.provider_type ||
+          (scholarUser.role === "faculty" ? "faculty" : "scholar");
+        if (resolvedProvider !== providerFilter) return false;
+      }
+      if (deadlineFilter && internship.application_deadline) {
+        const dl = new Date(internship.application_deadline).getTime();
+        const now = Date.now();
+        if (!isNaN(dl)) {
+          if (deadlineFilter === "7d" && (dl < now || dl > now + 7 * 86400000)) return false;
+          if (deadlineFilter === "30d" && (dl < now || dl > now + 30 * 86400000)) return false;
+          if (deadlineFilter === "upcoming" && dl < now) return false;
+        }
+      }
       if (
         universityFilter &&
-        !scholar.university_institution
+        !(institution?.name || scholar.university_institution)
           .toLowerCase()
           .includes(universityFilter.toLowerCase())
       ) {
@@ -522,8 +553,8 @@ function ExploreContent() {
         const matchTitle = internship.title.toLowerCase().includes(q);
         const matchDesc = internship.description.toLowerCase().includes(q);
         const matchScholar = scholarUser.full_name.toLowerCase().includes(q);
-        const matchUni = scholar.university_institution.toLowerCase().includes(q);
-        const matchDept = (scholar.department || "").toLowerCase().includes(q);
+        const matchUni = (institution?.name || scholar.university_institution).toLowerCase().includes(q);
+        const matchDept = (internship.institution_department || scholar.department || "").toLowerCase().includes(q);
         const matchSkills = internship.required_skills.some((sk) =>
           sk.toLowerCase().includes(q)
         );
@@ -549,6 +580,10 @@ function ExploreContent() {
     selectedDomainId,
     selectedSpecId,
     modeFilter,
+    opportunityTypeFilter,
+    audienceFilter,
+    providerFilter,
+    deadlineFilter,
     universityFilter,
     skillFilter,
     searchQuery,
@@ -572,6 +607,10 @@ function ExploreContent() {
     setAvailabilityOnly(false);
     setModeFilter("");
     setSkillFilter("");
+    setOpportunityTypeFilter("");
+    setAudienceFilter("");
+    setProviderFilter("");
+    setDeadlineFilter("");
     setCurrentPage(1);
     navigateToExploreState({
       domain: "",
@@ -1092,7 +1131,7 @@ function ExploreContent() {
                 {/* Internship Mode Filter */}
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#666666] mb-1">
-                    Internship Mode
+                    Working Mode
                   </label>
                   <select
                     value={modeFilter}
@@ -1100,11 +1139,85 @@ function ExploreContent() {
                     className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs bg-white"
                   >
                     <option value="">Any Mode</option>
-                    <option value="Remote">Remote</option>
+                    <option value="Remote">Online / Remote</option>
                     <option value="Hybrid">Hybrid</option>
-                    <option value="On-site">On-site</option>
+                    <option value="On-site">Offline / On-site</option>
                   </select>
                 </div>
+
+                {/* Opportunity-Specific Four-Sided Filters */}
+                {activeTab === "internships" && (
+                  <>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#666666] mb-1">
+                        Opportunity Provider
+                      </label>
+                      <select
+                        value={providerFilter}
+                        onChange={(e) => setProviderFilter(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs bg-white"
+                      >
+                        <option value="">All Providers</option>
+                        <option value="scholar">PhD Scholars</option>
+                        <option value="faculty">Faculty / Professors</option>
+                        <option value="institution">Academic Institutions</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#666666] mb-1">
+                        Target Audience
+                      </label>
+                      <select
+                        value={audienceFilter}
+                        onChange={(e) => setAudienceFilter(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs bg-white"
+                      >
+                        <option value="">All Eligible Audiences</option>
+                        <option value="student">Students</option>
+                        <option value="scholar">PhD Scholars</option>
+                        <option value="faculty">Faculty / Professors</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#666666] mb-1">
+                        Opportunity Type
+                      </label>
+                      <select
+                        value={opportunityTypeFilter}
+                        onChange={(e) => setOpportunityTypeFilter(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs bg-white"
+                      >
+                        <option value="">All Opportunity Types</option>
+                        <option value="Internship">Internships</option>
+                        <option value="Research Assistantship">Research Assistantships</option>
+                        <option value="Research Project">Research Projects</option>
+                        <option value="Collaborative">Collaborative Research</option>
+                        <option value="Team Recruitment">Research Team Recruitment</option>
+                        <option value="Faculty Research">Faculty Positions</option>
+                        <option value="PhD Research">PhD Opportunities</option>
+                        <option value="Institutional">Institutional Programs</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#666666] mb-1">
+                        Application Deadline
+                      </label>
+                      <select
+                        value={deadlineFilter}
+                        onChange={(e) => setDeadlineFilter(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs bg-white"
+                      >
+                        <option value="">Any Deadline</option>
+                        <option value="7d">Closing within 7 days</option>
+                        <option value="30d">Closing within 30 days</option>
+                        <option value="upcoming">All Upcoming Deadlines</option>
+                      </select>
+                    </div>
+                  </>
+                )}
 
                 {/* Country Filter */}
                 <div>
@@ -1449,8 +1562,13 @@ function ExploreContent() {
                     </div>
                   ) : (
                     filteredInternships.map(
-                      ({ internship, scholar, scholarUser, domain, specialization }) => {
+                      ({ internship, scholar, scholarUser, providerType, institution, domain, specialization }) => {
                         const existingApp = studentApplications[internship.id];
+                        const isInstProvider = providerType === "institution" || Boolean(institution);
+                        const audList =
+                          internship.target_audiences && internship.target_audiences.length > 0
+                            ? internship.target_audiences
+                            : ["student"];
                         return (
                           <div
                             key={internship.id}
@@ -1459,6 +1577,21 @@ function ExploreContent() {
                             <div className="flex flex-wrap items-start justify-between gap-4">
                               <div>
                                 <div className="flex flex-wrap items-center gap-2">
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded text-[11px] font-bold border ${
+                                      isInstProvider
+                                        ? "bg-purple-50 text-purple-700 border-purple-200"
+                                        : providerType === "faculty" || scholarUser.role === "faculty"
+                                        ? "bg-amber-50 text-amber-800 border-amber-200"
+                                        : "bg-blue-50 text-blue-700 border-blue-200"
+                                    }`}
+                                  >
+                                    {isInstProvider
+                                      ? "Institution"
+                                      : providerType === "faculty" || scholarUser.role === "faculty"
+                                      ? "Faculty / Professor"
+                                      : "PhD Scholar"}
+                                  </span>
                                   {internship.opportunity_type && (
                                     <span className="px-2.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[11px] font-semibold text-indigo-700">
                                       {internship.opportunity_type}
@@ -1471,11 +1604,14 @@ function ExploreContent() {
                                   <span className="px-2.5 py-0.5 rounded bg-[#F7F8FA] border border-[#E5E7EB] text-[11px] font-semibold text-[#202124]">
                                     {internship.mode}
                                   </span>
-                                  {internship.is_paid !== undefined && (
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${internship.is_paid ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600 border border-slate-200"}`}>
-                                      {internship.is_paid ? "Funded / Stipend" : "Academic Credit"}
-                                    </span>
-                                  )}
+                                  <span className="px-2.5 py-0.5 rounded bg-teal-50 border border-teal-200 text-[10px] font-bold text-teal-800">
+                                    For:{" "}
+                                    {audList
+                                      .map((a) =>
+                                        a === "student" ? "Students" : a === "scholar" ? "PhDs" : "Faculty"
+                                      )
+                                      .join(", ")}
+                                  </span>
                                   <span className="px-2.5 py-0.5 rounded bg-green-50 border border-green-200 text-[11px] font-semibold text-green-700">
                                     {internship.available_positions} {internship.available_positions === 1 ? "Position" : "Positions"}
                                   </span>
@@ -1493,7 +1629,9 @@ function ExploreContent() {
                                 checkingStatus={loading}
                                 applyHref={
                                   session
-                                    ? `/scholars/${scholar.id}?apply=${internship.id}`
+                                    ? isInstProvider
+                                      ? `/internships/${internship.id}?apply=true`
+                                      : `/internships/${internship.id}?apply=true`
                                     : `/login?redirect=${encodeURIComponent(`/internships/${internship.id}?apply=true`)}`
                                 }
                                 applyLabel="Apply for This Position"

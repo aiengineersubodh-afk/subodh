@@ -1,4 +1,8 @@
-export type AccountRole = "student" | "scholar" | "faculty" | "admin";
+export type AccountRole = "student" | "scholar" | "faculty" | "institution" | "admin";
+
+export type TargetAudienceRole = "student" | "scholar" | "faculty";
+
+export type OpportunityProviderType = "scholar" | "faculty" | "institution";
 
 export type AccountStatus = "active" | "inactive" | "suspended";
 
@@ -21,10 +25,17 @@ export type ApplicationStatus =
 export type OpportunityType =
   | "Research Internship"
   | "Research Assistantship"
+  | "Research Project"
+  | "Collaborative Research"
   | "Research Collaboration"
+  | "Research Team Recruitment"
   | "Academic Project"
   | "Research Mentorship"
-  | "PhD Research Project";
+  | "PhD Research Project"
+  | "PhD Research Opportunity"
+  | "Faculty Research Position"
+  | "Interdisciplinary Research Project"
+  | "Institutional Research Program";
 
 export type VerificationCategory =
   | "identity"
@@ -171,6 +182,7 @@ export interface PhdScholarProfile {
   lab_website_url?: string;
   faculty_title?: string;
   highest_qualification?: string;
+  years_of_experience?: number;
   research_field: string;
   specialization: string;
   domain_id: string;
@@ -238,18 +250,25 @@ export interface Specialization {
 export interface Internship {
   id: string;
   scholar_profile_id: string;
+  provider_type?: OpportunityProviderType;
+  provider_profile_id?: string;
+  institution_id?: string;
+  target_audiences?: TargetAudienceRole[];
   domain_id: string;
   specialization_id: string;
   title: string;
   description: string;
   required_skills: string[];
   eligibility_criteria: string;
+  required_qualifications?: string;
+  institution_department?: string;
+  application_instructions?: string;
   duration: string;
   available_positions: number;
   mode: InternshipMode;
   application_deadline: string;
   stipend: string;
-  opportunity_type?: "computational" | "literature_review" | "experimental" | "data_analysis" | "fieldwork" | string;
+  opportunity_type?: "computational" | "literature_review" | "experimental" | "data_analysis" | "fieldwork" | OpportunityType | string;
   is_paid?: boolean;
   objectives?: string[];
   deliverables?: string[];
@@ -264,7 +283,10 @@ export interface InternshipApplication {
   id: string;
   internship_id: string;
   student_profile_id: string;
+  applicant_profile_id?: string;
+  applicant_role?: TargetAudienceRole;
   scholar_profile_id: string;
+  institution_id?: string;
   student_full_name: string;
   student_email: string;
   student_phone: string;
@@ -512,6 +534,8 @@ export interface EnrichedInternship {
   internship: Internship;
   scholar: PhdScholarProfile;
   scholarUser: Profile;
+  providerType?: OpportunityProviderType;
+  institution?: Institution;
   domain?: AcademicDomain;
   specialization?: Specialization;
 }
@@ -521,6 +545,7 @@ export interface EnrichedApplication {
   internship: Internship;
   scholar: PhdScholarProfile;
   scholarUser: Profile;
+  institution?: Institution;
   student: StudentProfile;
   studentUser: Profile;
 }
@@ -671,23 +696,28 @@ export type InstitutionRole =
 
 export interface Institution {
   id: string;
+  owner_profile_id?: string;
   name: string;
   slug: string;
   code: string;
-  type: "University" | "Research Institute" | "College" | "Corporate Lab";
+  type: "University" | "Research Institute" | "College" | "Corporate Lab" | "Research Organization";
   country: string;
   state: string;
   city: string;
   website_url: string;
   logo_url?: string;
+  description?: string;
   domain_email_suffix: string;
   accreditation: string;
   verification_status: "pending" | "verified" | "rejected";
+  verification_notes?: string;
   tier: "Standard" | "Silver" | "Gold" | "Platinum";
   contact_person_name: string;
+  contact_designation?: string;
   contact_person_email: string;
   contact_person_phone: string;
   departments: string[];
+  research_domains?: string[];
   active_scholars_count: number;
   active_internships_count: number;
   created_at: string;

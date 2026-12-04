@@ -50,20 +50,29 @@ export const loginSchema = z.object({
 });
 
 export const registerSchema = z.object({
-  full_name: z.string().min(2, "Full name must be at least 2 characters."),
+  full_name: z.string().min(2, "Full name or Institution name must be at least 2 characters."),
   email: z.string().email("Please enter a valid institutional or personal email."),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters.")
     .regex(/[A-Z]/, "Must include at least one uppercase letter.")
     .regex(/[0-9]/, "Must include at least one number."),
-  role: z.enum(["student", "scholar", "faculty"], {
+  role: z.enum(["student", "scholar", "faculty", "institution"], {
     required_error: "Please select your account type.",
   }),
   phone: z.string().min(7, "Please enter a valid phone number."),
   country: z.string().min(2, "Country is required."),
   state: z.string().min(2, "State is required."),
   city: z.string().min(2, "City is required."),
+  // Optional role-specific fields during initial registration
+  designation: z.string().optional(),
+  department: z.string().optional(),
+  university_institution: z.string().optional(),
+  years_of_experience: z.coerce.number().min(0).max(70).optional(),
+  institution_type: z.string().optional(),
+  website_url: optionalUrlSchema,
+  contact_person_name: z.string().optional(),
+  contact_designation: z.string().optional(),
 });
 
 export const studentOnboardingSchema = z.object({
@@ -159,6 +168,7 @@ export const facultyOnboardingSchema = z.object({
   department: z.string().min(2, "Department is required."),
   designation: z.string().min(2, "Faculty designation is required (e.g., Professor, Associate Professor)."),
   highest_qualification: z.string().optional().default("Ph.D."),
+  years_of_experience: z.coerce.number().min(0).max(70).optional().default(5),
   domain_id: z.string().min(1, "Primary academic domain is required."),
   specialization_id: z.string().min(1, "Primary specialization is required."),
   research_field: z.string().min(2, "Research field is required."),
@@ -189,13 +199,40 @@ export const facultyOnboardingSchema = z.object({
   internship_status: z.enum(["Open", "Closed", "Draft"]).optional(),
 });
 
+export const institutionOnboardingSchema = z.object({
+  institution_name: z.string().min(2, "Institution name is required."),
+  institution_type: z
+    .enum(["University", "Research Institute", "College", "Corporate Lab", "Research Organization"])
+    .default("University"),
+  country: z.string().min(2, "Country is required."),
+  state: z.string().min(2, "State is required."),
+  city: z.string().min(2, "City is required."),
+  website_url: optionalUrlSchema,
+  description: z.string().min(20, "Please provide an institutional description (min 20 characters)."),
+  contact_person_name: z.string().min(2, "Primary contact person name is required."),
+  contact_designation: z.string().min(2, "Contact person designation is required."),
+  contact_person_phone: z.string().min(7, "Contact phone number is required."),
+  accreditation: z.string().optional().default(""),
+  departments: z.array(z.string()).optional().default([]),
+  research_domains: z.array(z.string()).optional().default([]),
+  verification_notes: z.string().optional().default(""),
+});
+
 export const internshipSchema = z.object({
-  title: z.string().min(5, "Internship title must be at least 5 characters."),
+  title: z.string().min(5, "Opportunity title must be at least 5 characters."),
   domain_id: z.string().optional(),
   specialization_id: z.string().optional(),
-  description: z.string().min(20, "Please provide a detailed research project description."),
-  required_skills: z.array(z.string()).min(1, "Specify at least one required student skill."),
+  description: z.string().min(20, "Please provide a detailed research opportunity description."),
+  required_skills: z.array(z.string()).min(1, "Specify at least one required skill."),
   eligibility_criteria: z.string().min(5, "Eligibility criteria are required."),
+  required_qualifications: z.string().optional().default(""),
+  institution_department: z.string().optional().default(""),
+  application_instructions: z.string().optional().default(""),
+  target_audiences: z
+    .array(z.enum(["student", "scholar", "faculty"]))
+    .min(1, "Select at least one eligible target audience.")
+    .optional(),
+  opportunity_type: z.string().optional().default("Research Internship"),
   duration: z.string().min(2, "Duration is required (e.g., 8 Weeks, 3 Months)."),
   available_positions: z.coerce.number().min(1, "At least 1 position is required."),
   mode: z.enum(["Remote", "On-site", "Hybrid"]),
@@ -205,8 +242,8 @@ export const internshipSchema = z.object({
 });
 
 export const applicationSchema = z.object({
-  internship_id: z.string().min(1, "Internship selection is required."),
-  scholar_profile_id: z.string().min(1, "Scholar selection is required."),
+  internship_id: z.string().min(1, "Opportunity selection is required."),
+  scholar_profile_id: z.string().optional().default(""),
   student_full_name: z.string().min(2, "Full name is required."),
   student_email: z.string().email("Valid email is required."),
   student_phone: z.string().min(7, "Valid phone number is required."),

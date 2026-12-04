@@ -1,4 +1,4 @@
-export type AccountRole = "student" | "scholar" | "faculty" | "admin";
+export type AccountRole = "student" | "scholar" | "faculty" | "institution" | "admin";
 
 export const SESSION_COOKIE_NAME = "starsky_session_token";
 

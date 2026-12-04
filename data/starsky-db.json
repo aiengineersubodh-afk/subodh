@@ -2564,7 +2564,7 @@
       "profile_views": 437,
       "is_featured": true,
       "created_at": "2026-11-07T21:32:45.450Z",
-      "updated_at": "2026-11-30T21:38:45.681Z",
+      "updated_at": "2026-12-04T11:57:50.947Z",
       "verified_badges": [
         "Identity Verified",
         "Institutional Affiliation",
@@ -2589,7 +2589,7 @@
           "status": "Verified",
           "document_url": "/sample-documents/institution-id-sample.pdf",
           "notes": "Official institutional identification endorsed by academic registrar.",
-          "reviewed_at": "2026-11-30T21:38:45.681Z",
+          "reviewed_at": "2026-12-04T11:57:50.947Z",
           "reviewed_by": "usr-admin-1"
         },
         "phd_status": {
@@ -9614,6 +9614,160 @@
     }
   ],
   "activity_logs": [
+    {
+      "id": "log-49757124",
+      "actor_profile_id": "usr-admin-1",
+      "actor_name": "Dr. Vikramaditya Sen",
+      "actor_role": "admin",
+      "action": "User Login",
+      "entity_type": "profiles",
+      "entity_id": "usr-admin-1",
+      "details": "Dr. Vikramaditya Sen (admin) signed in.",
+      "created_at": "2026-12-04T11:57:51.948Z"
+    },
+    {
+      "id": "log-c67940dc",
+      "actor_profile_id": "system",
+      "actor_name": "Dr. Arvind Kumar",
+      "actor_role": "visitor",
+      "action": "Submitted Institutional Enquiry",
+      "entity_type": "partnership_enquiries",
+      "entity_id": "enq-mx8xj13n-hrv7",
+      "details": "Inquiry received from Indian Institute of Science Education and Research (dean.research@iiser.ac.in).",
+      "created_at": "2026-12-04T11:57:51.827Z"
+    },
+    {
+      "id": "log-9c990c3c",
+      "actor_profile_id": "usr-scholar-1",
+      "actor_name": "Ananya Raghavan",
+      "actor_role": "scholar",
+      "action": "User Login",
+      "entity_type": "profiles",
+      "entity_id": "usr-scholar-1",
+      "details": "Ananya Raghavan (scholar) signed in.",
+      "created_at": "2026-12-04T11:57:51.485Z"
+    },
+    {
+      "id": "log-803711f3",
+      "actor_profile_id": "usr-student-1",
+      "actor_name": "Aarav Sharma",
+      "actor_role": "student",
+      "action": "User Login",
+      "entity_type": "profiles",
+      "entity_id": "usr-student-1",
+      "details": "Aarav Sharma (student) signed in.",
+      "created_at": "2026-12-04T11:57:51.181Z"
+    },
+    {
+      "id": "log-9d297584",
+      "actor_profile_id": "usr-admin-1",
+      "actor_name": "Dr. Vikramaditya Sen",
+      "actor_role": "admin",
+      "action": "Moderated Verification: APPROVE",
+      "entity_type": "researcher_verifications",
+      "entity_id": "vreq-sch-1-inst",
+      "details": "Set status to Verified for category institution. Feedback: Verified under STARSKY Research Integrity Standard.",
+      "created_at": "2026-12-04T11:57:50.948Z"
+    },
+    {
+      "id": "log-0641a503",
+      "actor_profile_id": "usr-admin-1",
+      "actor_name": "Dr. Vikramaditya Sen",
+      "actor_role": "admin",
+      "action": "User Login",
+      "entity_type": "profiles",
+      "entity_id": "usr-admin-1",
+      "details": "Dr. Vikramaditya Sen (admin) signed in.",
+      "created_at": "2026-12-04T11:57:50.460Z"
+    },
+    {
+      "id": "log-f9f3d554",
+      "actor_profile_id": "usr-scholar-1",
+      "actor_name": "Ananya Raghavan",
+      "actor_role": "scholar",
+      "action": "User Login",
+      "entity_type": "profiles",
+      "entity_id": "usr-scholar-1",
+      "details": "Ananya Raghavan (scholar) signed in.",
+      "created_at": "2026-12-04T11:57:50.062Z"
+    },
+    {
+      "id": "log-94a64ac9",
+      "actor_profile_id": "usr-student-1",
+      "actor_name": "Aarav Sharma",
+      "actor_role": "student",
+      "action": "User Login",
+      "entity_type": "profiles",
+      "entity_id": "usr-student-1",
+      "details": "Aarav Sharma (student) signed in.",
+      "created_at": "2026-12-04T11:57:48.392Z"
+    },
+    {
+      "id": "log-3909fadd",
+      "actor_profile_id": "usr-admin-1",
+      "actor_name": "Dr. Vikramaditya Sen",
+      "actor_role": "admin",
+      "action": "User Login",
+      "entity_type": "profiles",
+      "entity_id": "usr-admin-1",
+      "details": "Dr. Vikramaditya Sen (admin) signed in.",
+      "created_at": "2026-12-04T11:57:47.352Z"
+    },
+    {
+      "id": "log-c308341b",
+      "actor_profile_id": "system",
+      "actor_name": "Prof. K. Ramamurthi",
+      "actor_role": "visitor",
+      "action": "Submitted Institutional Enquiry",
+      "entity_type": "partnership_enquiries",
+      "entity_id": "enq-mx8xiu7x-piwz",
+      "details": "Inquiry received from Indian Institute of Technology Madras (dean.research@iitm.ac.in).",
+      "created_at": "2026-12-04T11:57:42.909Z"
+    },
+    {
+      "id": "log-6340e304",
+      "actor_profile_id": "usr-admin-1",
+      "actor_name": "Dr. Vikramaditya Sen",
+      "actor_role": "admin",
+      "action": "Deleted Success Story",
+      "entity_type": "success_stories",
+      "entity_id": "story-03fd8143",
+      "details": "Deleted success story: \"Audit Test Story 1796385457825 (Published)\".",
+      "created_at": "2026-12-04T11:57:38.066Z"
+    },
+    {
+      "id": "log-0193c372",
+      "actor_profile_id": "usr-admin-1",
+      "actor_name": "Dr. Vikramaditya Sen",
+      "actor_role": "admin",
+      "action": "Updated Success Story",
+      "entity_type": "success_stories",
+      "entity_id": "story-03fd8143",
+      "details": "Updated success story: \"Audit Test Story 1796385457825 (Published)\" (status: published).",
+      "created_at": "2026-12-04T11:57:37.957Z"
+    },
+    {
+      "id": "log-37424320",
+      "actor_profile_id": "usr-admin-1",
+      "actor_name": "Dr. Vikramaditya Sen",
+      "actor_role": "admin",
+      "action": "Created Success Story",
+      "entity_type": "success_stories",
+      "entity_id": "story-03fd8143",
+      "details": "Created new success story: \"Audit Test Story 1796385457825\" for Test Protagonist.",
+      "created_at": "2026-12-04T11:57:37.865Z"
+    },
+    {
+      "id": "log-80df4ae6",
+      "actor_profile_id": "usr-admin-1",
+      "actor_name": "Dr. Vikramaditya Sen",
+      "actor_role": "admin",
+      "action": "User Login",
+      "entity_type": "profiles",
+      "entity_id": "usr-admin-1",
+      "details": "Dr. Vikramaditya Sen (admin) signed in.",
+      "created_at": "2026-12-04T11:57:37.540Z"
+    },
     {
       "id": "log-0a945fa9",
       "actor_profile_id": "usr-scholar-1",
@@ -19265,6 +19419,36 @@
   ],
   "notifications": [
     {
+      "id": "notif-f1766922",
+      "recipient_profile_id": "usr-admin-1",
+      "title": "New Institutional Partnership Enquiry",
+      "message": "Dr. Arvind Kumar from Indian Institute of Science Education and Research requested an Institutional Partnership consultation.",
+      "type": "info",
+      "link_url": "/admin",
+      "is_read": false,
+      "created_at": "2026-12-04T11:57:51.827Z"
+    },
+    {
+      "id": "notif-5f68158f",
+      "recipient_profile_id": "usr-scholar-1",
+      "title": "Verification Update: INSTITUTION",
+      "message": "Your verification submission for institution was updated to 'Verified'. Admin note: Verified under STARSKY Research Integrity Standard.",
+      "type": "success",
+      "link_url": "/dashboard/scholar",
+      "is_read": false,
+      "created_at": "2026-12-04T11:57:50.948Z"
+    },
+    {
+      "id": "notif-263a67fc",
+      "recipient_profile_id": "usr-admin-1",
+      "title": "New Institutional Partnership Enquiry",
+      "message": "Prof. K. Ramamurthi from Indian Institute of Technology Madras requested an Institutional Partnership consultation.",
+      "type": "info",
+      "link_url": "/admin",
+      "is_read": false,
+      "created_at": "2026-12-04T11:57:42.909Z"
+    },
+    {
       "id": "notif-73a9edc0",
       "recipient_profile_id": "usr-admin-1",
       "title": "New Institutional Partnership Enquiry",
@@ -27183,9 +27367,9 @@
       "status": "Verified",
       "admin_feedback": "Verified under STARSKY Research Integrity Standard.",
       "reviewed_by": "usr-admin-1",
-      "reviewed_at": "2026-11-30T21:38:45.681Z",
+      "reviewed_at": "2026-12-04T11:57:50.947Z",
       "created_at": "2026-11-07T21:32:45.450Z",
-      "updated_at": "2026-11-30T21:38:45.681Z"
+      "updated_at": "2026-12-04T11:57:50.947Z"
     },
     {
       "id": "vreq-sch-1-phd",
@@ -27585,6 +27769,44 @@
   "institution_members": [],
   "partnership_enquiries": [
     {
+      "id": "enq-mx8xj13n-hrv7",
+      "institution_name": "Indian Institute of Science Education and Research",
+      "institution_type": "Institute of National Importance",
+      "country": "India",
+      "representative_name": "Dr. Arvind Kumar",
+      "representative_email": "dean.research@iiser.ac.in",
+      "representative_phone": "+91 9876543210",
+      "representative_designation": "Dean of Research & Development",
+      "estimated_students_scholars": "500+",
+      "areas_of_interest": [
+        "Physical Sciences & Quantum",
+        "Life Sciences & Clinical Medicine"
+      ],
+      "message": "Automated test inquiry exploring institutional onboarding for doctoral fellows.",
+      "status": "new",
+      "created_at": "2026-12-04T11:57:51.827Z",
+      "updated_at": "2026-12-04T11:57:51.827Z"
+    },
+    {
+      "id": "enq-mx8xiu7x-piwz",
+      "institution_name": "Indian Institute of Technology Madras",
+      "institution_type": "University",
+      "country": "India",
+      "representative_name": "Prof. K. Ramamurthi",
+      "representative_email": "dean.research@iitm.ac.in",
+      "representative_phone": "+91 44 2257 8000",
+      "representative_designation": "Dean of Academic Research",
+      "estimated_students_scholars": "500+",
+      "areas_of_interest": [
+        "Engineering & Computer Science",
+        "Physical Sciences & Quantum"
+      ],
+      "message": "Exploring campus-wide rollout of STARSKY for doctoral research internship supervision.",
+      "status": "new",
+      "created_at": "2026-12-04T11:57:42.909Z",
+      "updated_at": "2026-12-04T11:57:42.909Z"
+    },
+    {
       "id": "enq-mx3u1pbz-ft6g",
       "institution_name": "Indian Institute of Technology Madras",
       "institution_type": "University",
@@ -27917,7 +28139,7 @@
       ],
       "status": "published",
       "is_featured": true,
-      "views_count": 1428,
+      "views_count": 1431,
       "meta_title": "Undergraduate to First-Author NeurIPS Guide | STARSKY Knowledge Hub",
       "meta_description": "A comprehensive roadmap for undergraduate students navigating frontier AI research and doctoral mentorship.",
       "published_at": "2026-11-30T18:58:01.417Z",
@@ -27943,7 +28165,7 @@
       ],
       "status": "published",
       "is_featured": true,
-      "views_count": 980,
+      "views_count": 982,
       "meta_title": "Deep Radiomics & 3D Medical Imaging | STARSKY Knowledge Hub",
       "meta_description": "Clinical guidelines on volumetric MRI segmentation and deep radiomics.",
       "published_at": "2026-11-30T18:58:01.417Z",

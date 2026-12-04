@@ -4,6 +4,7 @@ import { getSessionContext } from "@/lib/auth";
 import { applicationSchema } from "@/lib/validations";
 import {
   createNotification,
+  getEffectiveTargetAudiences,
   getEnrichedApplications,
   getStudentApplicationMap,
   logActivity,
@@ -15,6 +16,7 @@ import {
   ApplicationStatus,
   EnrichedApplication,
   InternshipApplication,
+  TargetAudienceRole,
 } from "@/types/database";
 
 // Transaction-safe in-process mutex to prevent race conditions from simultaneous application submissions
@@ -44,6 +46,21 @@ async function withSubmissionLock<T>(
   }
 }
 
+const MANAGE_APP_MEMBER_ROLES = [
+  "owner",
+  "admin",
+  "department_coordinator",
+  "research_supervisor",
+];
+
+function formatAudienceLabels(audiences: TargetAudienceRole[]): string {
+  return audiences
+    .map((a) =>
+      a === "student" ? "Students" : a === "scholar" ? "PhD Scholars" : "Faculty / Professors"
+    )
+    .join(", ");
+}
+
 export async function GET(req: NextRequest) {
   const session = await getSessionContext();
   if (!session) {
@@ -55,27 +72,24 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const internshipId = searchParams.get("internshipId");
+  const scope = searchParams.get("scope");
 
   const allEnriched = getEnrichedApplications();
 
   if (session.user.role === "student") {
     const byInternshipId = getStudentApplicationMap(session.user.id);
-    if (!session.studentProfile) {
-      return NextResponse.json({
-        applications: [],
-        byInternshipId: {},
-        applicationForInternship: null,
-      });
-    }
     const mine = allEnriched
       .filter(
         (item) =>
-          item.application.student_profile_id === session.studentProfile!.id
+          (session.studentProfile &&
+            item.application.student_profile_id === session.studentProfile.id) ||
+          item.application.applicant_profile_id === session.user.id
       )
       .map((item) => ({
         ...item,
-        scholarUser: sanitizePublicScholarProfile(item.scholarUser),
-        // Never expose scholar_private_notes to students
+        scholarUser: item.scholarUser
+          ? sanitizePublicScholarProfile(item.scholarUser)
+          : item.scholarUser,
         application: {
           ...item.application,
           scholar_private_notes: "",
@@ -93,17 +107,62 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (session.user.role === "scholar" || session.user.role === "faculty") {
-    const researcherProfile = session.scholarProfile || session.facultyProfile;
-    if (!researcherProfile) {
+  if (session.user.role === "institution" || scope === "institution") {
+    const db = readDb();
+    const membership = (db.institution_members || []).find(
+      (m) => m.profile_id === session.user.id && m.is_active
+    );
+    const inst = (db.institutions || []).find(
+      (i) =>
+        i.owner_profile_id === session.user.id ||
+        (membership && i.id === membership.institution_id) ||
+        i.contact_person_email.toLowerCase() === session.user.email.toLowerCase()
+    );
+    if (!inst && session.user.role !== "admin") {
       return NextResponse.json({ applications: [] });
     }
-    const scholarApps = allEnriched.filter(
+    const instApps = allEnriched.filter(
       (item) =>
-        item.application.scholar_profile_id === researcherProfile.id &&
+        (item.application.institution_id === inst?.id ||
+          item.internship.institution_id === inst?.id) &&
         (!internshipId || item.application.internship_id === internshipId)
     );
-    return NextResponse.json({ applications: scholarApps });
+    return NextResponse.json({ applications: instApps });
+  }
+
+  if (session.user.role === "scholar" || session.user.role === "faculty") {
+    const researcherProfile = session.scholarProfile || session.facultyProfile;
+    const incomingApps = researcherProfile
+      ? allEnriched.filter(
+          (item) =>
+            item.application.scholar_profile_id === researcherProfile.id &&
+            !item.internship.institution_id &&
+            (!internshipId || item.application.internship_id === internshipId)
+        )
+      : [];
+
+    const byInternshipId = getStudentApplicationMap(session.user.id);
+    const submittedApplications = allEnriched
+      .filter((item) => item.application.applicant_profile_id === session.user.id)
+      .map((item) => ({
+        ...item,
+        scholarUser: item.scholarUser
+          ? sanitizePublicScholarProfile(item.scholarUser)
+          : item.scholarUser,
+        application: {
+          ...item.application,
+          scholar_private_notes: "",
+        },
+      }));
+
+    return NextResponse.json({
+      applications: incomingApps,
+      submittedApplications,
+      byInternshipId,
+      applicationForInternship: internshipId
+        ? byInternshipId[internshipId] || null
+        : null,
+    });
   }
 
   if (session.user.role === "admin") {
@@ -122,9 +181,20 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionContext();
-    if (!session || session.user.role !== "student") {
+    if (!session) {
       return NextResponse.json(
-        { error: "Only logged-in students can apply for research internships." },
+        { error: "Authentication required to apply for research opportunities." },
+        { status: 401 }
+      );
+    }
+
+    if (
+      session.user.role !== "student" &&
+      session.user.role !== "scholar" &&
+      session.user.role !== "faculty"
+    ) {
+      return NextResponse.json(
+        { error: "Only Student, PhD Scholar, or Faculty accounts can apply for research opportunities." },
         { status: 403 }
       );
     }
@@ -143,20 +213,76 @@ export async function POST(req: NextRequest) {
     }
 
     const data = parsed.data;
-    // Derive student identity strictly from authenticated session, never from client body
     const authenticatedUserId = session.user.id;
+    const applicantRole = session.user.role as TargetAudienceRole;
     const lockKey = `${authenticatedUserId}:${data.internship_id}`;
 
     return await withSubmissionLock(lockKey, async () => {
       const db = readDb();
+      const now = new Date().toISOString();
+
+      const internship = db.internships.find((i) => i.id === data.internship_id);
+      if (!internship || internship.status !== "Open") {
+        return NextResponse.json(
+          { error: "This opportunity is no longer open for applications." },
+          { status: 400 }
+        );
+      }
+
+      // SERVER-SIDE ELIGIBILITY ENFORCEMENT
+      const effectiveAudiences = getEffectiveTargetAudiences(internship);
+      if (!effectiveAudiences.includes(applicantRole)) {
+        return NextResponse.json(
+          {
+            error: `Eligibility restricted: This opportunity is open exclusively to ${formatAudienceLabels(
+              effectiveAudiences
+            )}. Your account role (${applicantRole}) is not eligible to apply.`,
+          },
+          { status: 403 }
+        );
+      }
+
+      // Resolve provider (Institution OR PhD Scholar / Faculty)
+      const isInstitutional = Boolean(
+        internship.provider_type === "institution" || internship.institution_id
+      );
+      const institution = isInstitutional
+        ? (db.institutions || []).find((i) => i.id === internship.institution_id)
+        : undefined;
+      const scholar = !isInstitutional
+        ? db.phd_scholar_profiles.find((s) => s.id === internship.scholar_profile_id)
+        : undefined;
+
+      if (isInstitutional && !institution) {
+        return NextResponse.json(
+          { error: "Associated Institution profile not found." },
+          { status: 404 }
+        );
+      }
+      if (!isInstitutional && !scholar) {
+        return NextResponse.json(
+          { error: "Associated Researcher profile not found." },
+          { status: 404 }
+        );
+      }
+
+      // Prevent owner self-application
+      if (
+        internship.provider_profile_id === authenticatedUserId ||
+        (scholar && scholar.profile_id === authenticatedUserId) ||
+        (institution && institution.owner_profile_id === authenticatedUserId)
+      ) {
+        return NextResponse.json(
+          { error: "You cannot apply to your own published opportunity." },
+          { status: 400 }
+        );
+      }
+
+      // Resolve or create student profile ID for backward compatibility
       let studentProfile = db.student_profiles.find(
         (s) => s.profile_id === authenticatedUserId
       );
-
-      const now = new Date().toISOString();
-
-      // Auto-create student profile record if student applied directly before visiting onboarding
-      if (!studentProfile) {
+      if (applicantRole === "student" && !studentProfile) {
         studentProfile = {
           id: `stu-${crypto.randomUUID().slice(0, 8)}`,
           profile_id: authenticatedUserId,
@@ -185,37 +311,21 @@ export async function POST(req: NextRequest) {
         if (u) u.onboarding_completed = true;
       }
 
-      const internship = db.internships.find((i) => i.id === data.internship_id);
-      if (!internship || internship.status !== "Open") {
-        return NextResponse.json(
-          { error: "This internship is no longer open for applications." },
-          { status: 400 }
-        );
-      }
+      const applicantRecordId = studentProfile ? studentProfile.id : `applicant-${authenticatedUserId}`;
 
-      const scholar = db.phd_scholar_profiles.find(
-        (s) => s.id === internship.scholar_profile_id
-      );
-      if (!scholar) {
-        return NextResponse.json(
-          { error: "Associated PhD Scholar profile not found." },
-          { status: 404 }
-        );
-      }
-
-      // Check existing applications using authenticated studentProfile.id and internship.id
-      // Prevent duplicate applications for any non-Withdrawn status
+      // Duplicate check across both applicant_profile_id and student_profile_id
       const duplicate = db.internship_applications.find(
         (a) =>
           a.internship_id === internship.id &&
-          a.student_profile_id === studentProfile!.id &&
+          (a.applicant_profile_id === authenticatedUserId ||
+            (studentProfile && a.student_profile_id === studentProfile.id)) &&
           a.status !== "Withdrawn"
       );
 
       if (duplicate) {
         return NextResponse.json(
           {
-            error: `You have already applied for this research internship (Current status: ${duplicate.status}).`,
+            error: `You have already applied for this opportunity (Current status: ${duplicate.status}).`,
             existingStatus: duplicate.status,
             applicationId: duplicate.id,
           },
@@ -226,8 +336,11 @@ export async function POST(req: NextRequest) {
       const newApp: InternshipApplication = {
         id: `app-${crypto.randomUUID().slice(0, 8)}`,
         internship_id: internship.id,
-        student_profile_id: studentProfile.id,
-        scholar_profile_id: scholar.id,
+        student_profile_id: applicantRecordId,
+        applicant_profile_id: authenticatedUserId,
+        applicant_role: applicantRole,
+        scholar_profile_id: scholar ? scholar.id : "",
+        institution_id: institution ? institution.id : undefined,
         student_full_name: data.student_full_name.trim(),
         student_email: data.student_email.trim(),
         student_phone: data.student_phone.trim(),
@@ -254,75 +367,88 @@ export async function POST(req: NextRequest) {
 
       db.internship_applications.unshift(newApp);
 
-      const recipientUser = db.profiles.find((p) => p.id === scholar.profile_id);
-      const isFaculty = recipientUser?.role === "faculty";
+      // 1. Notify Applicant
+      const applicantDashboardLink =
+        applicantRole === "faculty"
+          ? "/dashboard/faculty"
+          : applicantRole === "scholar"
+          ? "/dashboard/scholar"
+          : "/dashboard/student/applications";
 
-      // 1. Notify Student
+      const providerLabel = isInstitutional
+        ? institution!.name
+        : db.profiles.find((p) => p.id === scholar?.profile_id)?.role === "faculty"
+        ? "the faculty supervisor"
+        : "the PhD scholar";
+
       createNotification(db, {
         recipient_profile_id: authenticatedUserId,
         title: "Application Submitted Successfully",
-        message: `Your application for '${internship.title}' has been sent to ${
-          isFaculty ? "the faculty supervisor" : "the PhD scholar"
-        }.`,
+        message: `Your application for '${internship.title}' has been sent to ${providerLabel}.`,
         type: "success",
-        link_url: "/dashboard/student/applications",
+        link_url: applicantDashboardLink,
       });
 
-      // 2. Notify PhD Scholar or Faculty Member
-      createNotification(db, {
-        recipient_profile_id: scholar.profile_id,
-        title: "New Research Internship Application",
-        message: `${newApp.student_full_name} (${newApp.college_university}) applied for '${internship.title}'.`,
-        type: "info",
-        link_url: isFaculty
-          ? "/dashboard/faculty/applications"
-          : "/dashboard/scholar/applications",
-      });
+      // 2. Notify Opportunity Owner
+      if (isInstitutional && institution?.owner_profile_id) {
+        createNotification(db, {
+          recipient_profile_id: institution.owner_profile_id,
+          title: "New Institutional Opportunity Application",
+          message: `${newApp.student_full_name} (${applicantRole}, ${newApp.college_university}) applied for '${internship.title}'.`,
+          type: "info",
+          link_url: "/dashboard/institution?tab=applications",
+        });
+      } else if (scholar) {
+        const recipientUser = db.profiles.find((p) => p.id === scholar.profile_id);
+        const isFaculty = recipientUser?.role === "faculty";
+        createNotification(db, {
+          recipient_profile_id: scholar.profile_id,
+          title: "New Research Opportunity Application",
+          message: `${newApp.student_full_name} (${applicantRole}, ${newApp.college_university}) applied for '${internship.title}'.`,
+          type: "info",
+          link_url: isFaculty
+            ? "/dashboard/faculty/applications"
+            : "/dashboard/scholar/applications",
+        });
+      }
 
       logActivity(db, {
         actor_profile_id: authenticatedUserId,
         actor_name: session.user.full_name,
-        actor_role: "student",
-        action: "Submitted Internship Application",
+        actor_role: applicantRole,
+        action: "Submitted Opportunity Application",
         entity_type: "internship_applications",
         entity_id: newApp.id,
-        details: `${newApp.student_full_name} applied to '${internship.title}'.`,
+        details: `${newApp.student_full_name} (${applicantRole}) applied to '${internship.title}'.`,
       });
 
       writeDb(db);
 
-      const scholarUserRaw = db.profiles.find(
-        (p) => p.id === scholar.profile_id
+      const enrichedApplication = getEnrichedApplications().find(
+        (item) => item.application.id === newApp.id
       );
-      const studentUserRaw = db.profiles.find(
-        (p) => p.id === authenticatedUserId
-      );
-
-      const enrichedApplication: EnrichedApplication | undefined =
-        scholarUserRaw && studentUserRaw
-          ? {
-              application: {
-                ...newApp,
-                scholar_private_notes: "",
-              },
-              internship,
-              scholar,
-              scholarUser: sanitizePublicScholarProfile(scholarUserRaw),
-              student: studentProfile,
-              studentUser: studentUserRaw,
-            }
-          : undefined;
 
       return NextResponse.json({
         success: true,
         application: newApp,
-        enrichedApplication,
+        enrichedApplication: enrichedApplication
+          ? {
+              ...enrichedApplication,
+              scholarUser: enrichedApplication.scholarUser
+                ? sanitizePublicScholarProfile(enrichedApplication.scholarUser)
+                : enrichedApplication.scholarUser,
+              application: {
+                ...enrichedApplication.application,
+                scholar_private_notes: "",
+              },
+            }
+          : undefined,
       });
     });
   } catch (err) {
     console.error("Application submission error:", err);
     return NextResponse.json(
-      { error: "Failed to submit internship application." },
+      { error: "Failed to submit opportunity application." },
       { status: 500 }
     );
   }
@@ -374,10 +500,12 @@ export async function PATCH(req: NextRequest) {
     const student = db.student_profiles.find(
       (st) => st.id === app.student_profile_id
     );
+    const applicantProfileId = app.applicant_profile_id || student?.profile_id;
+    const isApplicantSelf = applicantProfileId === session.user.id;
 
-    // Student Withdrawal Flow
-    if (session.user.role === "student") {
-      if (!student || student.profile_id !== session.user.id) {
+    // 1. Applicant Withdrawal Flow (Student, or Scholar/Faculty withdrawing their own submitted app)
+    if (session.user.role === "student" || (isApplicantSelf && status === "Withdrawn")) {
+      if (!isApplicantSelf) {
         return NextResponse.json(
           { error: "Forbidden: You can only manage your own applications." },
           { status: 403 }
@@ -385,7 +513,7 @@ export async function PATCH(req: NextRequest) {
       }
       if (status !== "Withdrawn") {
         return NextResponse.json(
-          { error: "Students can only withdraw applications." },
+          { error: "Applicants can only withdraw applications." },
           { status: 403 }
         );
       }
@@ -404,39 +532,74 @@ export async function PATCH(req: NextRequest) {
           recipient_profile_id: scholar.profile_id,
           title: "Application Withdrawn",
           message: `${app.student_full_name} withdrew their application for '${
-            internship?.title || "Internship"
+            internship?.title || "Opportunity"
           }'.`,
           type: "warning",
           link_url: "/dashboard/scholar/applications",
         });
+      } else if (internship?.institution_id) {
+        const inst = (db.institutions || []).find((i) => i.id === internship.institution_id);
+        if (inst?.owner_profile_id) {
+          createNotification(db, {
+            recipient_profile_id: inst.owner_profile_id,
+            title: "Application Withdrawn",
+            message: `${app.student_full_name} withdrew their application for '${internship.title}'.`,
+            type: "warning",
+            link_url: "/dashboard/institution?tab=applications",
+          });
+        }
       }
 
       logActivity(db, {
         actor_profile_id: session.user.id,
         actor_name: session.user.full_name,
-        actor_role: "student",
-        action: "Withdrew Internship Application",
+        actor_role: session.user.role,
+        action: "Withdrew Opportunity Application",
         entity_type: "internship_applications",
         entity_id: app.id,
-        details: `Withdrew application for '${
-          internship?.title || app.internship_id
-        }'.`,
+        details: `Withdrew application for '${internship?.title || app.internship_id}'.`,
       });
 
       writeDb(db);
       return NextResponse.json({ success: true, application: app });
     }
 
-    // PhD Scholar, Faculty or Admin Application Management Flow
-    if (session.user.role === "scholar" || session.user.role === "faculty") {
-      if (!scholar || scholar.profile_id !== session.user.id) {
-        return NextResponse.json(
-          {
-            error:
-              "Forbidden: You can only access and update applications submitted to your own internships.",
-          },
-          { status: 403 }
+    // 2. Provider / Admin Review Authorization
+    if (session.user.role !== "admin") {
+      const targetInstitutionId = app.institution_id || internship?.institution_id;
+      if (targetInstitutionId) {
+        const inst = (db.institutions || []).find((i) => i.id === targetInstitutionId);
+        const membership = (db.institution_members || []).find(
+          (m) =>
+            m.institution_id === targetInstitutionId &&
+            m.profile_id === session.user.id &&
+            m.is_active
         );
+        const isOwner = inst?.owner_profile_id === session.user.id;
+        const canManage = Boolean(
+          isOwner || (membership && MANAGE_APP_MEMBER_ROLES.includes(membership.role))
+        );
+        if (!canManage) {
+          return NextResponse.json(
+            {
+              error:
+                "Forbidden: You do not have permission to review applications for this institutional opportunity.",
+            },
+            { status: 403 }
+          );
+        }
+      } else if (session.user.role === "scholar" || session.user.role === "faculty") {
+        if (!scholar || scholar.profile_id !== session.user.id) {
+          return NextResponse.json(
+            {
+              error:
+                "Forbidden: You can only access and update applications submitted to your own opportunities.",
+            },
+            { status: 403 }
+          );
+        }
+      } else {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }
 
@@ -460,7 +623,7 @@ export async function PATCH(req: NextRequest) {
       if (interview_notes !== undefined) app.interview_notes = interview_notes;
       if (rejection_reason !== undefined) app.rejection_reason = rejection_reason;
 
-      if (student && oldStatus !== status) {
+      if (applicantProfileId && oldStatus !== status) {
         const notifType =
           status === "Accepted" || status === "Shortlisted" || status === "Interview Scheduled"
             ? "success"
@@ -476,11 +639,16 @@ export async function PATCH(req: NextRequest) {
         }
 
         createNotification(db, {
-          recipient_profile_id: student.profile_id,
+          recipient_profile_id: applicantProfileId,
           title: `Application ${status}`,
           message: notifMsg,
           type: notifType,
-          link_url: "/dashboard/student/applications",
+          link_url:
+            app.applicant_role === "faculty"
+              ? "/dashboard/faculty"
+              : app.applicant_role === "scholar"
+              ? "/dashboard/scholar"
+              : "/dashboard/student/applications",
         });
       }
     }

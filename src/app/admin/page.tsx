@@ -100,6 +100,9 @@ interface AdminPayload {
     totalUsers: number;
     totalStudents: number;
     totalScholars: number;
+    totalFaculty?: number;
+    totalInstitutionAccounts?: number;
+    pendingInstitutions?: number;
     approvedScholars: number;
     pendingScholars: number;
     totalActiveInternships: number;
@@ -116,6 +119,7 @@ interface AdminPayload {
     totalEnquiries?: number;
     totalArticles?: number;
     totalMilestones?: number;
+    totalPlatformReports?: number;
   };
   students: Array<{
     profile: Profile;
@@ -125,6 +129,12 @@ interface AdminPayload {
     applicationsCount: number;
   }>;
   scholars: EnrichedScholar[];
+  faculty?: EnrichedScholar[];
+  institutionAccounts?: Array<{
+    profile: Profile;
+    institution: Institution | null;
+    opportunitiesCount: number;
+  }>;
   internships: EnrichedInternship[];
   applications: EnrichedApplication[];
   domains: AcademicDomain[];
@@ -519,10 +529,24 @@ function AdminPanelContent() {
                   </div>
                   <div className="bg-white p-5 rounded-xl border border-[#E5E7EB]">
                     <span className="text-[11px] font-bold uppercase text-[#666666]">
-                      Total PhD Scholars
+                      Total PhD Scholars &amp; Faculty
                     </span>
                     <p className="text-2xl font-extrabold text-[#202124] mt-1">
                       {ov.totalScholars}
+                    </p>
+                    <p className="text-[10px] text-[#2563EB] font-semibold mt-0.5">
+                      Includes {ov.totalFaculty ?? 0} Faculty / Professors
+                    </p>
+                  </div>
+                  <div className="bg-white p-5 rounded-xl border border-[#E5E7EB]">
+                    <span className="text-[11px] font-bold uppercase text-[#666666]">
+                      Institutional Accounts
+                    </span>
+                    <p className="text-2xl font-extrabold text-[#202124] mt-1">
+                      {ov.totalInstitutions ?? 0}
+                    </p>
+                    <p className="text-[10px] text-amber-600 font-semibold mt-0.5">
+                      {ov.pendingInstitutions ?? 0} Pending Verification
                     </p>
                   </div>
                   <div className="bg-white p-5 rounded-xl border border-[#E5E7EB]">
@@ -825,12 +849,12 @@ function AdminPanelContent() {
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-[#E5E7EB] text-[11px] font-bold uppercase text-[#666666]">
-                        <th className="py-3 px-3">Institution & Code</th>
-                        <th className="py-3 px-3">Location & Domain</th>
-                        <th className="py-3 px-3">Accreditation</th>
+                        <th className="py-3 px-3">Institution &amp; Code</th>
+                        <th className="py-3 px-3">Location &amp; Domain</th>
+                        <th className="py-3 px-3">Verification</th>
                         <th className="py-3 px-3">Tier</th>
-                        <th className="py-3 px-3">Scholars</th>
-                        <th className="py-3 px-3 text-right">Portal Link</th>
+                        <th className="py-3 px-3">Opportunities</th>
+                        <th className="py-3 px-3 text-right">Moderation &amp; Controls</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E5E7EB]">
@@ -838,26 +862,94 @@ function AdminPanelContent() {
                         <tr key={inst.id} className="hover:bg-[#F7F8FA]">
                           <td className="py-3.5 px-3">
                             <p className="font-bold text-[#202124]">{inst.name}</p>
-                            <span className="text-[10px] text-blue-600 font-semibold uppercase">{inst.code}</span>
+                            <span className="text-[10px] text-blue-600 font-semibold uppercase">
+                              {inst.code} • {inst.type}
+                            </span>
                           </td>
                           <td className="py-3.5 px-3">
                             <p className="text-[#202124]">{inst.city}, {inst.state}</p>
                             <span className="text-[11px] text-[#666666]">@{inst.domain_email_suffix}</span>
                           </td>
-                          <td className="py-3.5 px-3 font-medium text-slate-700">{inst.accreditation}</td>
+                          <td className="py-3.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded font-bold text-[10px] uppercase ${
+                                inst.verification_status === "verified"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : inst.verification_status === "rejected"
+                                  ? "bg-red-50 text-red-700"
+                                  : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {inst.verification_status}
+                            </span>
+                            {inst.verification_notes && (
+                              <p className="text-[10px] text-gray-500 mt-0.5 max-w-[180px] truncate" title={inst.verification_notes}>
+                                {inst.verification_notes}
+                              </p>
+                            )}
+                          </td>
                           <td className="py-3.5 px-3">
                             <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-[10px]">
                               {inst.tier}
                             </span>
                           </td>
-                          <td className="py-3.5 px-3 font-bold text-slate-900">{inst.active_scholars_count || 0}</td>
+                          <td className="py-3.5 px-3 font-bold text-slate-900">
+                            {inst.active_internships_count || 0}
+                          </td>
                           <td className="py-3.5 px-3 text-right">
-                            <Link
-                              href="/dashboard/institution"
-                              className="text-blue-600 hover:underline font-semibold text-xs"
-                            >
-                              Manage Portal →
-                            </Link>
+                            <div className="inline-flex items-center gap-1.5">
+                              {inst.verification_status !== "verified" && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    callAdminAction(
+                                      "review_institution",
+                                      { institutionId: inst.id, verification_status: "verified" },
+                                      `${inst.name} verified!`
+                                    )
+                                  }
+                                  className="px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              {inst.verification_status !== "rejected" && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    callAdminAction(
+                                      "review_institution",
+                                      { institutionId: inst.id, verification_status: "rejected" },
+                                      `${inst.name} marked as rejected.`
+                                    )
+                                  }
+                                  className="px-2.5 py-1 rounded bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold hover:bg-red-100 cursor-pointer"
+                                >
+                                  Reject
+                                </button>
+                              )}
+                              {inst.owner_profile_id && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    callAdminAction(
+                                      "update_user_status",
+                                      { profileId: inst.owner_profile_id, status: "suspended" },
+                                      `Account for ${inst.name} suspended.`
+                                    )
+                                  }
+                                  className="px-2 py-1 rounded border border-gray-200 text-gray-600 text-[11px] font-semibold hover:bg-gray-100 cursor-pointer"
+                                >
+                                  Suspend
+                                </button>
+                              )}
+                              <Link
+                                href="/dashboard/institution"
+                                className="text-blue-600 hover:underline font-semibold text-xs ml-1"
+                              >
+                                Portal →
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       ))}

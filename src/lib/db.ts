@@ -2636,7 +2636,12 @@ export function hasActivePremiumAccess(
   if (!userProfileId || !userRole) {
     return false;
   }
-  if (userRole === "admin" || userRole === "scholar") {
+  if (
+    userRole === "admin" ||
+    userRole === "scholar" ||
+    userRole === "faculty" ||
+    userRole === "institution"
+  ) {
     return true;
   }
   const nowMs = Date.now();
@@ -2718,79 +2723,250 @@ export function getEnrichedScholarById(scholarId: string, includeUnapproved = fa
   };
 }
 
+export function getEffectiveTargetAudiences(internship: Internship): ("student" | "scholar" | "faculty")[] {
+  if (Array.isArray(internship.target_audiences) && internship.target_audiences.length > 0) {
+    return internship.target_audiences;
+  }
+  return ["student"];
+}
+
+export function isRoleEligibleForInternship(internship: Internship, role?: AccountRole): boolean {
+  if (!role || role === "admin") return true;
+  if (role === "institution") return false;
+  const audiences = getEffectiveTargetAudiences(internship);
+  return audiences.includes(role);
+}
+
+function buildVirtualInstitutionScholar(inst: Institution, owner?: Profile): PhdScholarProfile {
+  return {
+    id: `inst-provider-${inst.id}`,
+    profile_id: inst.owner_profile_id || owner?.id || inst.id,
+    university_institution: inst.name,
+    department: inst.departments?.[0] || inst.type,
+    designation: inst.type,
+    research_field: inst.research_domains?.[0] || "Interdisciplinary Research",
+    specialization: inst.departments?.[0] || inst.type,
+    domain_id: "",
+    specialization_id: "",
+    enrollment_year: 2020,
+    expected_completion_year: 2030,
+    current_research_topic: inst.description || `${inst.name} Institutional Research Program`,
+    biography: inst.description || `${inst.name} (${inst.city}, ${inst.country})`,
+    education_summary: inst.accreditation || inst.type,
+    research_interests: inst.research_domains || [],
+    technical_skills: [],
+    research_tools: [],
+    certifications: [],
+    google_scholar_url: "",
+    orcid_id: "",
+    linkedin_url: "",
+    github_url: "",
+    personal_website_url: inst.website_url || "",
+    internship_availability: true,
+    verification_status: inst.verification_status === "verified" ? "approved" : inst.verification_status === "rejected" ? "rejected" : "pending",
+    institution_id: inst.id,
+    profile_views: 0,
+    is_featured: inst.verification_status === "verified",
+    created_at: inst.created_at,
+    updated_at: inst.updated_at,
+  };
+}
+
+function buildVirtualInstitutionUser(inst: Institution, owner?: Profile): Profile {
+  if (owner) {
+    return {
+      ...owner,
+      full_name: inst.name,
+      city: inst.city || owner.city,
+      state: inst.state || owner.state,
+      country: inst.country || owner.country,
+    };
+  }
+  return {
+    id: inst.owner_profile_id || `usr-inst-${inst.id}`,
+    email: inst.contact_person_email || "",
+    full_name: inst.name,
+    avatar_url: inst.logo_url || "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=400&q=80",
+    phone: inst.contact_person_phone || "",
+    country: inst.country || "India",
+    state: inst.state || "",
+    city: inst.city || "",
+    role: "institution",
+    status: "active",
+    email_verified: true,
+    onboarding_completed: true,
+    created_at: inst.created_at,
+    updated_at: inst.updated_at,
+  };
+}
+
 export function getEnrichedInternships(onlyPublic = true): EnrichedInternship[] {
   const db = readDb();
   return db.internships
     .filter((i) => !onlyPublic || (i.status === "Open" && i.moderation_status === "approved"))
     .map((internship) => {
-      const scholar = db.phd_scholar_profiles.find((s) => s.id === internship.scholar_profile_id)!;
-      const rawUser = scholar ? db.profiles.find((p) => p.id === scholar.profile_id) : undefined;
-      const scholarUser = rawUser
-        ? onlyPublic
-          ? sanitizePublicScholarProfile(rawUser)
-          : (sanitizeProfile(rawUser) as Profile)
-        : (undefined as unknown as Profile);
+      const normalizedInternship: Internship = {
+        ...internship,
+        target_audiences: getEffectiveTargetAudiences(internship),
+      };
       const domain = db.academic_domains.find((d) => d.id === internship.domain_id);
       const specialization = db.specializations.find((sp) => sp.id === internship.specialization_id);
+
+      // Institutional opportunity
+      if (internship.provider_type === "institution" || internship.institution_id) {
+        const inst = (db.institutions || []).find((ins) => ins.id === internship.institution_id);
+        if (!inst) return null;
+        const rawOwner = inst.owner_profile_id
+          ? db.profiles.find((p) => p.id === inst.owner_profile_id)
+          : undefined;
+        if (rawOwner && (rawOwner.status !== "active" || rawOwner.deleted_at)) return null;
+        if (onlyPublic && inst.verification_status === "rejected") return null;
+
+        const virtualScholar = buildVirtualInstitutionScholar(inst, rawOwner);
+        const virtualUserRaw = buildVirtualInstitutionUser(inst, rawOwner);
+        const scholarUser = onlyPublic
+          ? sanitizePublicScholarProfile(virtualUserRaw)
+          : (sanitizeProfile(virtualUserRaw) as Profile);
+
+        return {
+          internship: { ...normalizedInternship, provider_type: "institution" as const },
+          scholar: virtualScholar,
+          scholarUser,
+          providerType: "institution" as const,
+          institution: inst,
+          domain,
+          specialization,
+        };
+      }
+
+      // PhD Scholar or Faculty opportunity
+      const scholar = db.phd_scholar_profiles.find((s) => s.id === internship.scholar_profile_id);
+      const rawUser = scholar ? db.profiles.find((p) => p.id === scholar.profile_id) : undefined;
+      if (!scholar || !rawUser || rawUser.status !== "active" || rawUser.deleted_at) {
+        return null;
+      }
+      if (onlyPublic && scholar.verification_status !== "approved") {
+        return null;
+      }
+
+      const providerType: "scholar" | "faculty" =
+        internship.provider_type === "faculty" || rawUser.role === "faculty"
+          ? "faculty"
+          : "scholar";
+      const scholarUser = onlyPublic
+        ? sanitizePublicScholarProfile(rawUser)
+        : (sanitizeProfile(rawUser) as Profile);
+
       return {
-        internship,
+        internship: { ...normalizedInternship, provider_type: providerType },
         scholar,
         scholarUser,
+        providerType,
         domain,
         specialization,
       };
     })
-    .filter(
-      (item) =>
-        Boolean(item.scholar && item.scholarUser && item.scholarUser.status === "active") &&
-        (!onlyPublic || item.scholar.verification_status === "approved")
-    );
+    .filter((item): item is NonNullable<typeof item> => item !== null) as EnrichedInternship[];
 }
 
 export function getEnrichedApplications(): EnrichedApplication[] {
   const db = readDb();
   return db.internship_applications
     .map((application) => {
-      const internship = db.internships.find((i) => i.id === application.internship_id)!;
-      const scholar = db.phd_scholar_profiles.find((s) => s.id === application.scholar_profile_id)!;
-      const rawScholarUser = scholar ? db.profiles.find((p) => p.id === scholar.profile_id) : undefined;
+      const internship = db.internships.find((i) => i.id === application.internship_id);
+      if (!internship) return null;
+
+      let scholar = db.phd_scholar_profiles.find((s) => s.id === application.scholar_profile_id);
+      const scholarProfileId = scholar?.profile_id;
+      let rawScholarUser = scholarProfileId ? db.profiles.find((p) => p.id === scholarProfileId) : undefined;
+      let institution: Institution | undefined = undefined;
+
+      if (internship.provider_type === "institution" || internship.institution_id || application.institution_id) {
+        const instId = application.institution_id || internship.institution_id;
+        institution = (db.institutions || []).find((ins) => ins.id === instId);
+        if (institution) {
+          const ownerId = institution.owner_profile_id;
+          const owner = ownerId ? db.profiles.find((p) => p.id === ownerId) : undefined;
+          scholar = scholar || buildVirtualInstitutionScholar(institution, owner);
+          rawScholarUser = rawScholarUser || buildVirtualInstitutionUser(institution, owner);
+        }
+      }
+
       const scholarUser = rawScholarUser
         ? (sanitizeProfile(rawScholarUser) as Profile)
         : (undefined as unknown as Profile);
-      const student = db.student_profiles.find((st) => st.id === application.student_profile_id)!;
-      const rawStudentUser = student ? db.profiles.find((p) => p.id === student.profile_id) : undefined;
+
+      let student = db.student_profiles.find((st) => st.id === application.student_profile_id);
+      let rawStudentUser = student
+        ? db.profiles.find((p) => p.id === student!.profile_id)
+        : application.applicant_profile_id
+        ? db.profiles.find((p) => p.id === application.applicant_profile_id)
+        : undefined;
+
+      // Support scholar/faculty applicants who don't have a student_profiles record
+      if (!student && rawStudentUser) {
+        student = {
+          id: application.student_profile_id || `applicant-${rawStudentUser.id}`,
+          profile_id: rawStudentUser.id,
+          college_university: application.college_university,
+          degree: application.degree,
+          department: application.department,
+          current_year_semester: application.current_academic_year,
+          graduation_year: new Date().getFullYear(),
+          academic_interests: application.research_interests || [],
+          preferred_domains: [],
+          skills: application.technical_skills || [],
+          programming_languages: [],
+          previous_projects: application.relevant_experience || "",
+          research_experience: application.relevant_experience || "",
+          certifications: [],
+          resume_url: application.resume_url || "",
+          linkedin_url: application.linkedin_url || "",
+          github_url: "",
+          portfolio_url: application.portfolio_url || "",
+          bio: "",
+          created_at: application.submitted_at,
+          updated_at: application.updated_at,
+        };
+      }
+
       const studentUser = rawStudentUser
         ? (sanitizeProfile(rawStudentUser) as Profile)
         : (undefined as unknown as Profile);
+
+      if (!scholar || !student) return null;
+
       return {
         application,
         internship,
         scholar,
         scholarUser,
+        institution,
         student,
         studentUser,
       };
     })
-    .filter((item) => Boolean(item.internship && item.scholar && item.student));
+    .filter((item): item is NonNullable<typeof item> => item !== null) as EnrichedApplication[];
 }
 
 export function getStudentApplicationMap(
-  studentUserId?: string
+  userId?: string
 ): Record<string, EnrichedApplication> {
-  if (!studentUserId) return {};
+  if (!userId) return {};
   const db = readDb();
-  const student = db.student_profiles.find((s) => s.profile_id === studentUserId);
-  if (!student) return {};
+  const student = db.student_profiles.find((s) => s.profile_id === userId);
 
   const allEnriched = getEnrichedApplications().filter(
-    (item) => item.application.student_profile_id === student.id
+    (item) =>
+      (student && item.application.student_profile_id === student.id) ||
+      item.application.applicant_profile_id === userId
   );
 
   const map: Record<string, EnrichedApplication> = {};
   for (const item of allEnriched) {
     const safeItem: EnrichedApplication = {
       ...item,
-      scholarUser: sanitizePublicScholarProfile(item.scholarUser),
+      scholarUser: item.scholarUser ? sanitizePublicScholarProfile(item.scholarUser) : item.scholarUser,
       application: {
         ...item.application,
         scholar_private_notes: "",

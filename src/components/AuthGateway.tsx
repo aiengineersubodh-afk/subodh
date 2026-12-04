@@ -46,6 +46,19 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
     }
   }, [searchParams]);
 
+  // Sync role pre-selection from URL (?role=faculty, ?role=institution, etc.)
+  useEffect(() => {
+    const roleParam = searchParams.get("role");
+    if (
+      roleParam === "student" ||
+      roleParam === "scholar" ||
+      roleParam === "faculty" ||
+      roleParam === "institution"
+    ) {
+      setRegRole(roleParam);
+    }
+  }, [searchParams]);
+
   // If already authenticated, redirect to appropriate destination immediately
   useEffect(() => {
     if (session) {
@@ -59,11 +72,21 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
       ) {
         const isTargetingAdmin =
           redirectUrl.startsWith("/admin") && redirectUrl !== "/admin/login";
+        const isTargetingInstitution = redirectUrl.startsWith("/dashboard/institution");
+        const isTargetingFaculty = redirectUrl.startsWith("/dashboard/faculty");
         const isTargetingScholar = redirectUrl.startsWith("/dashboard/scholar");
         const isTargetingStudent = redirectUrl.startsWith("/dashboard/student");
 
         if (isTargetingAdmin && session.user.role !== "admin") {
           // not authorized for admin
+        } else if (
+          isTargetingInstitution &&
+          session.user.role !== "institution" &&
+          session.user.role !== "admin"
+        ) {
+          // not authorized for institution
+        } else if (isTargetingFaculty && session.user.role !== "faculty") {
+          // not authorized for faculty
         } else if (isTargetingScholar && session.user.role !== "scholar") {
           // not authorized for scholar
         } else if (isTargetingStudent && session.user.role !== "student") {
@@ -76,6 +99,12 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
 
       if (session.user.role === "admin") {
         router.push("/admin");
+      } else if (session.user.role === "institution") {
+        router.push(
+          session.user.onboarding_completed
+            ? "/dashboard/institution"
+            : "/onboarding/institution"
+        );
       } else if (session.user.role === "faculty") {
         router.push(
           session.user.onboarding_completed
@@ -112,15 +141,19 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
   // ---------------------------------------------------------------------------
   // REGISTRATION STATE
   // ---------------------------------------------------------------------------
-  const [regRole, setRegRole] = useState<"student" | "scholar" | "faculty">("student");
+  const [regRole, setRegRole] = useState<"student" | "scholar" | "faculty" | "institution">("student");
   const [regFullName, setRegFullName] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [regPhone, setRegPhone] = useState("");
-  const [regCountry] = useState("India");
+  const [regCountry, setRegCountry] = useState("India");
   const [regState, setRegState] = useState("");
   const [regCity, setRegCity] = useState("");
+  const [regInstitutionType, setRegInstitutionType] = useState("University");
+  const [regContactPerson, setRegContactPerson] = useState("");
+  const [regContactDesignation, setRegContactDesignation] = useState("");
+  const [regWebsiteUrl, setRegWebsiteUrl] = useState("");
   const [regError, setRegError] = useState("");
   const [regLoading, setRegLoading] = useState(false);
 
@@ -199,9 +232,17 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
           password: regPassword,
           role: regRole,
           phone: regPhone.trim(),
-          country: regCountry,
+          country: regCountry.trim() || "India",
           state: regState.trim(),
           city: regCity.trim(),
+          ...(regRole === "institution"
+            ? {
+                institution_type: regInstitutionType,
+                contact_person_name: regContactPerson.trim() || undefined,
+                contact_designation: regContactDesignation.trim() || undefined,
+                website_url: regWebsiteUrl.trim() || undefined,
+              }
+            : {}),
         }),
       });
 
@@ -520,30 +561,30 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                   </div>
                 )}
 
-                {/* Role Selector Cards: Student vs PhD Scholar vs Professor / Faculty */}
+                {/* Role Selector Cards: Student, PhD Scholar, Professor / Faculty, Institution */}
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-2">
-                    Select Account Role <span className="text-[#F97316]">*</span>
+                    Select Account Role <span className="text-[#2563EB]">*</span>
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       data-role-btn="student"
                       onClick={() => setRegRole("student")}
-                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
                         regRole === "student"
-                          ? "border-[#F97316] bg-orange-50/40 ring-1 ring-[#F97316]"
+                          ? "border-[#2563EB] bg-blue-50/50 ring-1 ring-[#2563EB]"
                           : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB]"
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
                         <BookOpen
                           className={`w-4 h-4 ${
-                            regRole === "student" ? "text-[#F97316]" : "text-[#666666]"
+                            regRole === "student" ? "text-[#2563EB]" : "text-[#666666]"
                           }`}
                         />
                         {regRole === "student" && (
-                          <span className="w-2 h-2 rounded-full bg-[#F97316]" />
+                          <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
                         )}
                       </div>
                       <div className="mt-2">
@@ -558,20 +599,20 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                       type="button"
                       data-role-btn="scholar"
                       onClick={() => setRegRole("scholar")}
-                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
                         regRole === "scholar"
-                          ? "border-[#F97316] bg-orange-50/40 ring-1 ring-[#F97316]"
+                          ? "border-[#2563EB] bg-blue-50/50 ring-1 ring-[#2563EB]"
                           : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB]"
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
                         <GraduationCap
                           className={`w-4 h-4 ${
-                            regRole === "scholar" ? "text-[#F97316]" : "text-[#666666]"
+                            regRole === "scholar" ? "text-[#2563EB]" : "text-[#666666]"
                           }`}
                         />
                         {regRole === "scholar" && (
-                          <span className="w-2 h-2 rounded-full bg-[#F97316]" />
+                          <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
                         )}
                       </div>
                       <div className="mt-2">
@@ -586,26 +627,54 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                       type="button"
                       data-role-btn="faculty"
                       onClick={() => setRegRole("faculty")}
-                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
                         regRole === "faculty"
-                          ? "border-[#F97316] bg-orange-50/40 ring-1 ring-[#F97316]"
+                          ? "border-[#2563EB] bg-blue-50/50 ring-1 ring-[#2563EB]"
+                          : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <GraduationCap
+                          className={`w-4 h-4 ${
+                            regRole === "faculty" ? "text-[#2563EB]" : "text-[#666666]"
+                          }`}
+                        />
+                        {regRole === "faculty" && (
+                          <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
+                        )}
+                      </div>
+                      <div className="mt-2">
+                        <span className="font-bold text-xs text-[#202124] block">Professor / Faculty</span>
+                        <span className="text-[10px] text-[#666666] leading-tight block mt-0.5">
+                          PI, Lab &amp; Hiring Lead
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-role-btn="institution"
+                      onClick={() => setRegRole("institution")}
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
+                        regRole === "institution"
+                          ? "border-[#2563EB] bg-blue-50/50 ring-1 ring-[#2563EB]"
                           : "border-[#E5E7EB] bg-white hover:border-[#D1D5DB]"
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
                         <Building2
                           className={`w-4 h-4 ${
-                            regRole === "faculty" ? "text-[#F97316]" : "text-[#666666]"
+                            regRole === "institution" ? "text-[#2563EB]" : "text-[#666666]"
                           }`}
                         />
-                        {regRole === "faculty" && (
-                          <span className="w-2 h-2 rounded-full bg-[#F97316]" />
+                        {regRole === "institution" && (
+                          <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
                         )}
                       </div>
                       <div className="mt-2">
-                        <span className="font-bold text-xs text-[#202124] block">Professor / Faculty</span>
+                        <span className="font-bold text-xs text-[#202124] block">Institution</span>
                         <span className="text-[10px] text-[#666666] leading-tight block mt-0.5">
-                          PI, Lab & Hiring Lead
+                          University, College or Lab
                         </span>
                       </div>
                     </button>
@@ -614,10 +683,11 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
 
                 {/* Registration Form */}
                 <form onSubmit={handleRegisterSubmit} className="mt-4 space-y-3.5">
-                  {/* Full Name */}
+                  {/* Full Name / Institution Name */}
                   <div>
                     <label className="block text-xs font-semibold text-[#202124] mb-1">
-                      Full Legal Name <span className="text-[#F97316]">*</span>
+                      {regRole === "institution" ? "Institution Name" : "Full Legal Name"}{" "}
+                      <span className="text-[#2563EB]">*</span>
                     </label>
                     <input
                       type="text"
@@ -625,20 +695,85 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                       value={regFullName}
                       onChange={(e) => setRegFullName(e.target.value)}
                       placeholder={
-                        regRole === "faculty"
-                          ? "Prof. / Faculty Name"
+                        regRole === "institution"
+                          ? "e.g. Indian Institute of Science, Bengaluru"
+                          : regRole === "faculty"
+                          ? "Prof. / Dr. Full Legal Name"
                           : regRole === "scholar"
-                          ? "Dr. / Scholar Name"
-                          : "Student Name"
+                          ? "Dr. / Scholar Full Name"
+                          : "Student Full Name"
                       }
-                      className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#F97316]"
+                      className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
+
+                  {/* Institution-specific optional quick fields */}
+                  {regRole === "institution" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-blue-50/40 border border-blue-100">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#202124] mb-1">
+                          Institution Type
+                        </label>
+                        <select
+                          value={regInstitutionType}
+                          onChange={(e) => setRegInstitutionType(e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                        >
+                          <option value="University">University</option>
+                          <option value="Research Institute">Research Institute</option>
+                          <option value="College">College</option>
+                          <option value="Corporate Lab">Research Laboratory</option>
+                          <option value="Research Organization">Research Organization</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#202124] mb-1">
+                          Official Website (Optional)
+                        </label>
+                        <input
+                          type="url"
+                          value={regWebsiteUrl}
+                          onChange={(e) => setRegWebsiteUrl(e.target.value)}
+                          placeholder="https://university.edu"
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#202124] mb-1">
+                          Primary Contact Person
+                        </label>
+                        <input
+                          type="text"
+                          value={regContactPerson}
+                          onChange={(e) => setRegContactPerson(e.target.value)}
+                          placeholder="e.g. Dr. R. Subramanian"
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#202124] mb-1">
+                          Contact Designation
+                        </label>
+                        <input
+                          type="text"
+                          value={regContactDesignation}
+                          onChange={(e) => setRegContactDesignation(e.target.value)}
+                          placeholder="e.g. Dean of Research"
+                          className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Email */}
                   <div>
                     <label className="block text-xs font-semibold text-[#202124] mb-1">
-                      Email Address <span className="text-[#F97316]">*</span>
+                      {regRole === "institution"
+                        ? "Official Institutional Email"
+                        : regRole === "faculty"
+                        ? "Institutional Email"
+                        : "Email Address"}{" "}
+                      <span className="text-[#2563EB]">*</span>
                     </label>
                     <div className="relative">
                       <Mail className="w-4 h-4 text-[#666666] absolute left-3 top-2.5" />
@@ -647,8 +782,12 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                         required
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
-                        placeholder="you@institution.edu"
-                        className="w-full pl-9 pr-3.5 py-2 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#F97316]"
+                        placeholder={
+                          regRole === "institution"
+                            ? "research-office@university.edu"
+                            : "you@institution.edu"
+                        }
+                        className="w-full pl-9 pr-3.5 py-2 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
@@ -714,26 +853,41 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                     </div>
                   </div>
 
-                  {/* City */}
-                  <div>
-                    <label className="block text-xs font-semibold text-[#202124] mb-1">
-                      City <span className="text-[#F97316]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={regCity}
-                      onChange={(e) => setRegCity(e.target.value)}
-                      placeholder="e.g. Bangalore"
-                      className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#F97316]"
-                    />
+                  {/* Country & City */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#202124] mb-1">
+                        Country <span className="text-[#2563EB]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={regCountry}
+                        onChange={(e) => setRegCountry(e.target.value)}
+                        placeholder="e.g. India"
+                        className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#202124] mb-1">
+                        City <span className="text-[#2563EB]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={regCity}
+                        onChange={(e) => setRegCity(e.target.value)}
+                        placeholder="e.g. Bangalore"
+                        className="w-full px-3.5 py-2 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </div>
                   </div>
 
                   {/* Registration Submit Button */}
                   <button
                     type="submit"
                     disabled={regLoading}
-                    className="w-full py-2.5 px-4 rounded-lg bg-[#F97316] text-white text-xs font-bold hover:bg-[#EA580C] transition-colors flex items-center justify-center gap-2 disabled:opacity-60 shadow-xs mt-2"
+                    className="w-full py-2.5 px-4 rounded-lg bg-[#2563EB] text-white text-xs font-bold hover:bg-[#1D4ED8] transition-colors flex items-center justify-center gap-2 disabled:opacity-60 shadow-xs mt-2 cursor-pointer"
                   >
                     {regLoading ? (
                       <>
@@ -742,7 +896,17 @@ function AuthGatewayContent({ initialTab = "login" }: AuthGatewayProps) {
                       </>
                     ) : (
                       <>
-                        <span>Create {regRole === "scholar" ? "PhD Scholar" : "Student"} Account</span>
+                        <span>
+                          Create{" "}
+                          {regRole === "institution"
+                            ? "Institution"
+                            : regRole === "faculty"
+                            ? "Faculty / Professor"
+                            : regRole === "scholar"
+                            ? "PhD Scholar"
+                            : "Student"}{" "}
+                          Account
+                        </span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </>
                     )}

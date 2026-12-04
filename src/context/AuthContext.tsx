@@ -3,6 +3,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import {
   AdminRoleRecord,
+  Institution,
+  InstitutionMember,
   NotificationItem,
   PhdScholarProfile,
   Profile,
@@ -16,6 +18,8 @@ export interface SessionData {
   studentProfile?: StudentProfile;
   scholarProfile?: PhdScholarProfile;
   facultyProfile?: PhdScholarProfile;
+  institutionProfile?: Institution;
+  institutionMembership?: InstitutionMember;
   adminRole?: AdminRoleRecord;
   subscription?: UserSubscription | null;
   hasPremiumAccess?: boolean;

@@ -64,6 +64,25 @@ export async function GET() {
     profile: sanitizeProfile(item.profile),
   }));
 
+  const faculty = scholars.filter((item) => item.profile.role === "faculty");
+
+  const institutionAccounts = activeProfiles
+    .filter((p) => p.role === "institution")
+    .map((profile) => {
+      const institution = (db.institutions || []).find(
+        (i) =>
+          i.owner_profile_id === profile.id ||
+          i.contact_person_email.toLowerCase() === profile.email.toLowerCase()
+      );
+      return {
+        profile: sanitizeProfile(profile),
+        institution: institution || null,
+        opportunitiesCount: institution
+          ? db.internships.filter((op) => op.institution_id === institution.id).length
+          : 0,
+      };
+    });
+
   const internships = getEnrichedInternships(false);
   const applications = getEnrichedApplications();
 
@@ -87,6 +106,11 @@ export async function GET() {
       totalUsers: activeProfiles.length,
       totalStudents: students.length,
       totalScholars: scholars.length,
+      totalFaculty: faculty.length,
+      totalInstitutionAccounts: institutionAccounts.length,
+      pendingInstitutions: (db.institutions || []).filter(
+        (i) => i.verification_status === "pending"
+      ).length,
       approvedScholars: scholars.filter(
         (s) => s.scholar.verification_status === "approved"
       ).length,
@@ -116,9 +140,14 @@ export async function GET() {
       totalEnquiries: (db.partnership_enquiries || []).length,
       totalArticles: (db.knowledge_articles || []).length,
       totalMilestones: (db.project_milestones || []).length,
+      totalPlatformReports: (db.platform_reports || []).filter(
+        (r) => r.status === "pending"
+      ).length,
     },
     students,
     scholars,
+    faculty,
+    institutionAccounts,
     internships,
     applications,
     domains: db.academic_domains.sort(
@@ -627,7 +656,7 @@ export async function POST(req: NextRequest) {
         });
 
         writeDb(db);
-        return NextResponse.json({ success: true });
+        return NextResponse.json({ success: true, internship });
       }
 
       // -----------------------------------------------------------------------
@@ -1431,6 +1460,112 @@ export async function POST(req: NextRequest) {
 
         writeDb(db);
         return NextResponse.json({ success: true, story });
+      }
+
+      case "review_institution": {
+        if (!hasPermission("manage_institutions")) {
+          return NextResponse.json(
+            { error: "Insufficient admin permissions." },
+            { status: 403 }
+          );
+        }
+        const { institutionId, verification_status, verification_notes } = payload;
+        const inst = (db.institutions || []).find((i) => i.id === institutionId);
+        if (!inst) {
+          return NextResponse.json(
+            { error: "Institution not found." },
+            { status: 404 }
+          );
+        }
+        if (
+          verification_status !== "verified" &&
+          verification_status !== "rejected" &&
+          verification_status !== "pending"
+        ) {
+          return NextResponse.json(
+            { error: "Invalid verification status." },
+            { status: 400 }
+          );
+        }
+
+        inst.verification_status = verification_status;
+        if (verification_notes !== undefined) {
+          inst.verification_notes = String(verification_notes);
+        }
+        inst.updated_at = now;
+
+        if (inst.owner_profile_id) {
+          createNotification(db, {
+            recipient_profile_id: inst.owner_profile_id,
+            title:
+              verification_status === "verified"
+                ? "Institution Verified!"
+                : verification_status === "rejected"
+                ? "Institution Verification Declined"
+                : "Institution Verification Status Updated",
+            message:
+              verification_status === "verified"
+                ? `${inst.name} has been verified as an official STARSKY Institution.`
+                : `${inst.name} verification status was updated to ${verification_status}.${
+                    verification_notes ? ` Notes: ${verification_notes}` : ""
+                  }`,
+            type:
+              verification_status === "verified"
+                ? "success"
+                : verification_status === "rejected"
+                ? "error"
+                : "info",
+            link_url: "/dashboard/institution",
+          });
+        }
+
+        logActivity(db, {
+          actor_profile_id: session.user.id,
+          actor_name: session.user.full_name,
+          actor_role: "admin",
+          action: `Institution Verification: ${verification_status}`,
+          entity_type: "institutions",
+          entity_id: inst.id,
+          details: `Admin marked ${inst.name} as ${verification_status}.`,
+        });
+
+        writeDb(db);
+        return NextResponse.json({ success: true, institution: inst });
+      }
+
+      case "resolve_platform_report": {
+        if (!hasPermission("manage_reports")) {
+          return NextResponse.json(
+            { error: "Insufficient admin permissions." },
+            { status: 403 }
+          );
+        }
+        const { reportId, status, admin_action_notes } = payload;
+        const report = (db.platform_reports || []).find((r) => r.id === reportId);
+        if (!report) {
+          return NextResponse.json(
+            { error: "Report not found." },
+            { status: 404 }
+          );
+        }
+        report.status = status || "resolved";
+        if (admin_action_notes !== undefined) {
+          report.admin_action_notes = String(admin_action_notes);
+        }
+        report.resolved_at = now;
+
+        logActivity(db, {
+          actor_profile_id: session.user.id,
+          actor_name: session.user.full_name,
+          actor_role: "admin",
+          action: `Report ${report.status}`,
+          entity_type: "platform_reports",
+          entity_id: report.id,
+          details: `Marked platform report ${report.id} as ${report.status}.`,
+        });
+
+        writeDb(db);
+        return NextResponse.json({ success: true, report });
       }
 
       default:

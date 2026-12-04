@@ -50,16 +50,32 @@ import {
 import { TagInput } from "@/components/TagInput";
 import { CascadingAcademicSelector } from "@/components/CascadingAcademicSelector";
 
-type FacultyTab = "overview" | "internships" | "applications" | "profile" | "settings";
+type FacultyTab =
+  | "overview"
+  | "internships"
+  | "applications"
+  | "collaborations"
+  | "notifications"
+  | "profile"
+  | "settings";
+
+const FACULTY_OPPORTUNITY_TYPES = [
+  "Research Internship",
+  "Research Assistantship",
+  "Research Project",
+  "Collaborative Research",
+  "Research Team Recruitment",
+];
 
 function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: FacultyTab }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { session, loading: authLoading, logout, refreshSession } = useAuth();
+  const { session, notifications, loading: authLoading, logout, refreshSession, markNotificationRead } = useAuth();
 
   const [activeTab, setActiveTab] = useState<FacultyTab>(initialTab);
   const [internships, setInternships] = useState<Internship[]>([]);
   const [applications, setApplications] = useState<EnrichedApplication[]>([]);
+  const [submittedApplications, setSubmittedApplications] = useState<EnrichedApplication[]>([]);
   const [domains, setDomains] = useState<AcademicDomain[]>([]);
   const [specializations, setSpecializations] = useState<Specialization[]>([]);
   const [loadingData, setLoadingData] = useState(true);
@@ -75,13 +91,20 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
   const [updatingApp, setUpdatingApp] = useState(false);
   const [statusActionMessage, setStatusActionMessage] = useState("");
 
-  // Post / Edit Internship Modal State
+  // Post / Edit Opportunity Modal State
   const [internshipModalOpen, setInternshipModalOpen] = useState(false);
   const [editingInternship, setEditingInternship] = useState<Internship | null>(null);
   const [modalTitle, setModalTitle] = useState("");
+  const [modalOpportunityType, setModalOpportunityType] = useState("Research Internship");
+  const [modalTargetAudiences, setModalTargetAudiences] = useState<("student" | "scholar")[]>(["student"]);
+  const [modalDomainId, setModalDomainId] = useState("");
+  const [modalSpecId, setModalSpecId] = useState("");
   const [modalDescription, setModalDescription] = useState("");
   const [modalSkills, setModalSkills] = useState<string[]>([]);
   const [modalEligibility, setModalEligibility] = useState("");
+  const [modalQualifications, setModalQualifications] = useState("");
+  const [modalDepartment, setModalDepartment] = useState("");
+  const [modalInstructions, setModalInstructions] = useState("");
   const [modalDuration, setModalDuration] = useState("8 Weeks");
   const [modalPositions, setModalPositions] = useState(2);
   const [modalMode, setModalMode] = useState<"Remote" | "On-site" | "Hybrid">("Hybrid");
@@ -97,11 +120,22 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
   const [newPassword, setNewPassword] = useState("");
   const [passwordMsg, setPasswordMsg] = useState("");
 
-  // Sync tab with URL
+  // Sync tab & quick-post action with URL
   useEffect(() => {
     const tabParam = searchParams.get("tab") as FacultyTab | null;
-    if (tabParam && ["overview", "internships", "applications", "profile", "settings"].includes(tabParam)) {
+    if (
+      tabParam &&
+      ["overview", "internships", "applications", "collaborations", "notifications", "profile", "settings"].includes(
+        tabParam
+      )
+    ) {
       setActiveTab(tabParam);
+    }
+    const actionParam = searchParams.get("action");
+    if (actionParam === "post") {
+      handleOpenCreateModal("Research Team Recruitment");
+    } else if (actionParam === "post-project") {
+      handleOpenCreateModal("Research Project");
     }
   }, [searchParams]);
 
@@ -127,6 +161,7 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
       if (appRes.ok) {
         const appData = await appRes.json();
         setApplications(appData.applications || []);
+        setSubmittedApplications(appData.submittedApplications || []);
       }
       if (pubRes.ok) {
         const pubData = await pubRes.json();
@@ -146,13 +181,31 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
     }
   }, [session]);
 
-  // Open Create Internship Modal
-  const handleOpenCreateModal = () => {
+  // Open Create Opportunity Modal
+  const handleOpenCreateModal = (defaultType?: string | React.MouseEvent) => {
+    const resolvedType = typeof defaultType === "string" ? defaultType : "Research Internship";
     setEditingInternship(null);
     setModalTitle("");
+    setModalOpportunityType(resolvedType);
+    setModalTargetAudiences(
+      resolvedType === "Research Project" || resolvedType === "Collaborative Research"
+        ? ["student", "scholar"]
+        : ["student"]
+    );
+    setModalDomainId(session?.facultyProfile?.domain_id || "");
+    setModalSpecId(session?.facultyProfile?.specialization_id || "");
     setModalDescription("");
     setModalSkills([]);
-    setModalEligibility("Enrolled university students with foundational coursework and interest in research.");
+    setModalEligibility(
+      "Enrolled university students or doctoral scholars with foundational coursework and interest in research."
+    );
+    setModalQualifications("");
+    setModalDepartment(
+      session?.facultyProfile
+        ? `${session.facultyProfile.department}, ${session.facultyProfile.university_institution}`
+        : ""
+    );
+    setModalInstructions("");
     setModalDuration("8 Weeks");
     setModalPositions(2);
     setModalMode("Hybrid");
@@ -163,13 +216,23 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
     setInternshipModalOpen(true);
   };
 
-  // Open Edit Internship Modal
+  // Open Edit Opportunity Modal
   const handleOpenEditModal = (int: Internship) => {
     setEditingInternship(int);
     setModalTitle(int.title);
+    setModalOpportunityType(int.opportunity_type || "Research Internship");
+    const aud = (int.target_audiences || ["student"]).filter(
+      (a): a is "student" | "scholar" => a === "student" || a === "scholar"
+    );
+    setModalTargetAudiences(aud.length > 0 ? aud : ["student"]);
+    setModalDomainId(int.domain_id || session?.facultyProfile?.domain_id || "");
+    setModalSpecId(int.specialization_id || session?.facultyProfile?.specialization_id || "");
     setModalDescription(int.description);
     setModalSkills(int.required_skills || []);
     setModalEligibility(int.eligibility_criteria);
+    setModalQualifications(int.required_qualifications || "");
+    setModalDepartment(int.institution_department || "");
+    setModalInstructions(int.application_instructions || "");
     setModalDuration(int.duration);
     setModalPositions(int.available_positions);
     setModalMode(int.mode);
@@ -180,67 +243,72 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
     setInternshipModalOpen(true);
   };
 
-  // Save Internship (Create or Update)
+  const toggleFacultyAudience = (aud: "student" | "scholar") => {
+    setModalTargetAudiences((prev) => {
+      if (prev.includes(aud)) {
+        const next = prev.filter((a) => a !== aud);
+        return next.length > 0 ? next : prev;
+      }
+      return [...prev, aud];
+    });
+  };
+
+  // Save Opportunity (Create or Update)
   const handleSaveInternship = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingInternship(true);
     setModalError("");
 
+    const payload = {
+      title: modalTitle.trim(),
+      opportunity_type: modalOpportunityType,
+      target_audiences: modalTargetAudiences,
+      domain_id: modalDomainId || undefined,
+      specialization_id: modalSpecId || undefined,
+      description: modalDescription.trim(),
+      required_skills: modalSkills,
+      eligibility_criteria: modalEligibility.trim(),
+      required_qualifications: modalQualifications.trim(),
+      institution_department: modalDepartment.trim(),
+      application_instructions: modalInstructions.trim(),
+      duration: modalDuration.trim(),
+      available_positions: modalPositions,
+      mode: modalMode,
+      stipend: modalStipend.trim(),
+      application_deadline: modalDeadline,
+      status: modalStatus,
+    };
+
     try {
       if (editingInternship) {
-        // PATCH
         const res = await fetch("/api/internships", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: editingInternship.id,
-            title: modalTitle.trim(),
-            description: modalDescription.trim(),
-            required_skills: modalSkills,
-            eligibility_criteria: modalEligibility.trim(),
-            duration: modalDuration.trim(),
-            available_positions: modalPositions,
-            mode: modalMode,
-            stipend: modalStipend.trim(),
-            application_deadline: modalDeadline,
-            status: modalStatus,
-          }),
+          body: JSON.stringify({ id: editingInternship.id, ...payload }),
         });
         const data = await res.json();
         if (!res.ok) {
-          setModalError(data.error || "Failed to update internship.");
+          setModalError(data.error || "Failed to update opportunity.");
         } else {
           setInternshipModalOpen(false);
           await loadDashboardData();
         }
       } else {
-        // POST
         const res = await fetch("/api/internships", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: modalTitle.trim(),
-            description: modalDescription.trim(),
-            required_skills: modalSkills,
-            eligibility_criteria: modalEligibility.trim(),
-            duration: modalDuration.trim(),
-            available_positions: modalPositions,
-            mode: modalMode,
-            stipend: modalStipend.trim(),
-            application_deadline: modalDeadline,
-            status: modalStatus,
-          }),
+          body: JSON.stringify(payload),
         });
         const data = await res.json();
         if (!res.ok) {
-          setModalError(data.error || "Failed to publish internship.");
+          setModalError(data.error || "Failed to publish opportunity.");
         } else {
           setInternshipModalOpen(false);
           await loadDashboardData();
         }
       }
     } catch {
-      setModalError("Network error while saving internship.");
+      setModalError("Network error while saving opportunity.");
     } finally {
       setSavingInternship(false);
     }
@@ -509,6 +577,46 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
 
                 <button
                   type="button"
+                  onClick={() => handleTabClick("collaborations")}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                    activeTab === "collaborations"
+                      ? "bg-[#202124] text-white"
+                      : "text-[#666666] hover:bg-[#F7F8FA] hover:text-[#202124]"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Sparkles className="w-4 h-4 text-[#F97316]" />
+                    <span>Research Collaborations</span>
+                  </span>
+                  {submittedApplications.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#F7F8FA] text-[#202124] text-[10px] font-bold">
+                      {submittedApplications.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabClick("notifications")}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                    activeTab === "notifications"
+                      ? "bg-[#202124] text-white"
+                      : "text-[#666666] hover:bg-[#F7F8FA] hover:text-[#202124]"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Mail className="w-4 h-4 text-[#F97316]" />
+                    <span>Notifications</span>
+                  </span>
+                  {notifications.filter((n) => !n.is_read).length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-bold">
+                      {notifications.filter((n) => !n.is_read).length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => handleTabClick("profile")}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                     activeTab === "profile"
@@ -517,7 +625,7 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
                   }`}
                 >
                   <User className="w-4 h-4 text-[#F97316]" />
-                  <span>Lab & Faculty Profile</span>
+                  <span>Research Profile</span>
                 </button>
 
                 <button
@@ -530,19 +638,27 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
                   }`}
                 >
                   <Settings className="w-4 h-4 text-[#F97316]" />
-                  <span>Settings</span>
+                  <span>Account Settings</span>
                 </button>
               </nav>
 
-              {/* Quick Action Button */}
-              <div className="pt-2">
+              {/* Quick Action Buttons */}
+              <div className="pt-2 space-y-2">
                 <button
                   type="button"
-                  onClick={handleOpenCreateModal}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#F97316] text-white text-xs font-bold hover:bg-[#EA580C] transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+                  onClick={() => handleOpenCreateModal("Research Internship")}
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#2563EB] text-white text-xs font-bold hover:bg-[#1D4ED8] transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Post Research Internship</span>
+                  <span>Post an Internship</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenCreateModal("Research Project")}
+                  className="w-full py-2.5 px-3 rounded-xl bg-white border border-blue-200 text-[#2563EB] text-xs font-bold hover:bg-blue-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Briefcase className="w-4 h-4" />
+                  <span>Post a Research Project</span>
                 </button>
               </div>
 
@@ -587,11 +703,19 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
                     <div className="flex items-center gap-2 self-start sm:self-auto">
                       <button
                         type="button"
-                        onClick={handleOpenCreateModal}
-                        className="px-4 py-2.5 rounded-lg bg-[#202124] text-white text-xs font-bold hover:bg-[#111214] transition-colors flex items-center gap-1.5 shadow-xs"
+                        onClick={() => handleOpenCreateModal("Research Internship")}
+                        className="px-4 py-2.5 rounded-lg bg-[#2563EB] text-white text-xs font-bold hover:bg-[#1D4ED8] transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
                       >
-                        <Plus className="w-4 h-4 text-[#F97316]" />
+                        <Plus className="w-4 h-4" />
                         <span>Post Internship</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCreateModal("Research Project")}
+                        className="px-4 py-2.5 rounded-lg bg-[#202124] text-white text-xs font-bold hover:bg-[#111214] transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      >
+                        <Briefcase className="w-4 h-4 text-blue-400" />
+                        <span>Post Project</span>
                       </button>
                     </div>
                   </div>
@@ -1204,6 +1328,137 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
               </div>
             )}
 
+            {/* VIEW: RESEARCH COLLABORATIONS */}
+            {activeTab === "collaborations" && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h1 className="text-xl font-extrabold text-[#202124]">
+                      Research Collaborations &amp; Institutional Openings
+                    </h1>
+                    <p className="text-xs text-[#666666] mt-0.5">
+                      Connect with PhD scholars, peer faculty, and institutional research initiatives open to Faculty.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href="/explore?tab=internships"
+                      className="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold hover:bg-[#1D4ED8] transition-colors"
+                    >
+                      Explore Faculty-Eligible Projects
+                    </Link>
+                    <Link
+                      href="/explore?tab=scholars"
+                      className="px-4 py-2 rounded-lg border border-gray-300 text-xs font-bold text-gray-700 hover:border-[#2563EB] hover:text-[#2563EB] transition-colors"
+                    >
+                      Browse Researchers
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs space-y-4">
+                  <h2 className="text-sm font-bold text-[#202124]">
+                    My Applications to Institutional &amp; Collaborative Opportunities ({submittedApplications.length})
+                  </h2>
+                  {submittedApplications.length === 0 ? (
+                    <p className="text-xs text-[#666666] py-6 text-center bg-[#F7F8FA] rounded-xl border border-dashed border-gray-300">
+                      You haven&apos;t applied to any institutional faculty research positions or collaborative projects yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {submittedApplications.map((item) => (
+                        <div
+                          key={item.application.id}
+                          className="p-4 rounded-xl border border-gray-200 bg-[#FAFBFD] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div>
+                            <div className="font-bold text-sm text-[#202124]">
+                              {item.internship.title}
+                            </div>
+                            <div className="text-xs text-[#666666] mt-0.5">
+                              {item.institution?.name || item.scholar.university_institution} •{" "}
+                              {item.internship.opportunity_type || "Research Collaboration"}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${getStatusBadge(
+                                item.application.status
+                              )}`}
+                            >
+                              {item.application.status}
+                            </span>
+                            <Link
+                              href={`/internships/${item.internship.id}`}
+                              className="text-xs font-semibold text-[#2563EB] hover:underline"
+                            >
+                              View →
+                            </Link>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* VIEW: NOTIFICATIONS */}
+            {activeTab === "notifications" && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 shadow-xs flex items-center justify-between">
+                  <div>
+                    <h1 className="text-xl font-extrabold text-[#202124]">Notifications</h1>
+                    <p className="text-xs text-[#666666] mt-0.5">
+                      Applicant updates, collaboration alerts, and platform notices.
+                    </p>
+                  </div>
+                  {notifications.some((n) => !n.is_read) && (
+                    <button
+                      type="button"
+                      onClick={() => markNotificationRead(undefined, true)}
+                      className="px-3.5 py-2 rounded-lg bg-blue-50 text-[#2563EB] text-xs font-bold hover:bg-blue-100 cursor-pointer"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="bg-white rounded-2xl border border-[#E5E7EB] divide-y divide-gray-200 shadow-xs overflow-hidden">
+                  {notifications.length === 0 ? (
+                    <div className="p-10 text-center text-xs text-gray-500">
+                      No notifications yet.
+                    </div>
+                  ) : (
+                    notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        onClick={() => !n.is_read && markNotificationRead(n.id, false)}
+                        className={`p-4 flex items-start justify-between gap-4 cursor-pointer hover:bg-gray-50 ${
+                          !n.is_read ? "bg-blue-50/40" : ""
+                        }`}
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-[#202124]">{n.title}</div>
+                          <p className="text-xs text-[#666666] mt-1">{n.message}</p>
+                          <span className="text-[10px] text-gray-400 mt-1 block">
+                            {new Date(n.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                        {n.link_url && (
+                          <Link
+                            href={n.link_url}
+                            className="text-xs font-semibold text-[#2563EB] hover:underline shrink-0"
+                          >
+                            Open →
+                          </Link>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* VIEW 5: SETTINGS */}
             {activeTab === "settings" && (
               <div className="space-y-6">
@@ -1486,37 +1741,108 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
             )}
 
             <form onSubmit={handleSaveInternship} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
-                  Internship Title <span className="text-[#F97316]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={modalTitle}
-                  onChange={(e) => setModalTitle(e.target.value)}
-                  placeholder="e.g. Student Research Assistant in Autonomous Navigation"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#F97316]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
+                    Opportunity Title <span className="text-[#2563EB]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modalTitle}
+                    onChange={(e) => setModalTitle(e.target.value)}
+                    placeholder="e.g. Research Assistant in Autonomous Navigation"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
+                    Opportunity Type <span className="text-[#2563EB]">*</span>
+                  </label>
+                  <select
+                    value={modalOpportunityType}
+                    onChange={(e) => setModalOpportunityType(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] bg-white focus:outline-none focus:border-[#2563EB]"
+                  >
+                    {FACULTY_OPPORTUNITY_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              {/* Eligible Target Audience Selection */}
+              <div className="p-3.5 rounded-xl bg-blue-50/50 border border-blue-200 space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#202124]">
+                  Eligible Target Audience <span className="text-[#2563EB]">*</span>
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { key: "student", label: "Students (UG / PG)" },
+                      { key: "scholar", label: "PhD Scholars" },
+                    ] as const
+                  ).map((aud) => {
+                    const active = modalTargetAudiences.includes(aud.key);
+                    return (
+                      <button
+                        key={aud.key}
+                        type="button"
+                        onClick={() => toggleFacultyAudience(aud.key)}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#2563EB] text-white border-[#2563EB]"
+                            : "bg-white text-gray-700 border-gray-300 hover:border-[#2563EB]"
+                        }`}
+                      >
+                        {active ? "✓ " : ""}
+                        {aud.label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setModalTargetAudiences(["student", "scholar"])}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-300 text-blue-700 bg-white hover:bg-blue-50 cursor-pointer"
+                  >
+                    Select Both
+                  </button>
+                </div>
+              </div>
+
+              {/* Domain & Specialization */}
+              {domains.length > 0 && (
+                <CascadingAcademicSelector
+                  domains={domains}
+                  specializations={specializations}
+                  domainId={modalDomainId}
+                  specializationId={modalSpecId}
+                  onChange={(sel) => {
+                    setModalDomainId(sel.domainId);
+                    setModalSpecId(sel.specializationId);
+                  }}
+                />
+              )}
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
-                  Project Description & Learning Outcomes <span className="text-[#F97316]">*</span>
+                  Description &amp; Research Goals <span className="text-[#2563EB]">*</span>
                 </label>
                 <textarea
                   required
                   rows={4}
                   value={modalDescription}
                   onChange={(e) => setModalDescription(e.target.value)}
-                  placeholder="Describe the research goals, student responsibilities, lab environment, and expected outputs."
-                  className="w-full p-3.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#F97316]"
+                  placeholder="Describe the research goals, candidate responsibilities, lab environment, and expected outputs."
+                  className="w-full p-3.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
               <div>
                 <TagInput
-                  label="Required Student Skills"
+                  label="Required Skills"
                   values={modalSkills}
                   onChange={setModalSkills}
                   placeholder="e.g. Python, PyTorch, Linear Algebra, ROS"
@@ -1524,18 +1850,59 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
-                  Eligibility Criteria <span className="text-[#F97316]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={modalEligibility}
-                  onChange={(e) => setModalEligibility(e.target.value)}
-                  placeholder="Enrolled in B.Tech / M.Tech / M.Sc. with strong academic record."
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#F97316]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
+                    Eligibility Criteria <span className="text-[#2563EB]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modalEligibility}
+                    onChange={(e) => setModalEligibility(e.target.value)}
+                    placeholder="Enrolled in B.Tech / M.Tech / M.Sc. / PhD..."
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
+                    Required Qualifications
+                  </label>
+                  <input
+                    type="text"
+                    value={modalQualifications}
+                    onChange={(e) => setModalQualifications(e.target.value)}
+                    placeholder="e.g. Strong coursework in ML / Publications preferred"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
+                    Institution / Department
+                  </label>
+                  <input
+                    type="text"
+                    value={modalDepartment}
+                    onChange={(e) => setModalDepartment(e.target.value)}
+                    placeholder="e.g. Dept. of Computer Science, IIT Bombay"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#202124] mb-1">
+                    Application Instructions
+                  </label>
+                  <input
+                    type="text"
+                    value={modalInstructions}
+                    onChange={(e) => setModalInstructions(e.target.value)}
+                    placeholder="e.g. Include GitHub repo / prior paper links in SOP"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs text-[#202124] focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
