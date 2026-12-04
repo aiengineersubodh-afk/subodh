@@ -168,12 +168,13 @@ function InstitutionDashboardContent() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [pubRes, instsRes, oppRes, appRes, memRes] = await Promise.all([
-        fetch("/api/public", { cache: "no-store" }),
-        fetch("/api/institutions", { cache: "no-store" }),
+      const isAdminUser = session?.user?.role === "admin";
+      const [pubRes, oppRes, appRes, memRes, instsRes] = await Promise.all([
+        fetch("/api/public?scope=taxonomy"),
         fetch("/api/internships?scope=institution", { cache: "no-store" }),
         fetch("/api/applications?scope=institution", { cache: "no-store" }),
         fetch("/api/institutions/members", { cache: "no-store" }),
+        isAdminUser ? fetch("/api/institutions", { cache: "no-store" }) : Promise.resolve(null),
       ]);
 
       if (pubRes.ok) {
@@ -189,7 +190,7 @@ function InstitutionDashboardContent() {
         if (oppData.institution) resolvedInst = oppData.institution;
       }
 
-      if (instsRes.ok) {
+      if (instsRes && instsRes.ok) {
         const instData = await instsRes.json();
         const list: Institution[] = instData.institutions || [];
         setAllInstitutions(list);
@@ -218,13 +219,14 @@ function InstitutionDashboardContent() {
     }
   };
 
+  const sessionUserId = session?.user?.id;
   useEffect(() => {
-    if (!authLoading && session) {
+    if (!authLoading && sessionUserId) {
       loadData();
-    } else if (!authLoading && !session) {
+    } else if (!authLoading && !sessionUserId) {
       setLoading(false);
     }
-  }, [authLoading, session]);
+  }, [authLoading, sessionUserId]);
 
   const switchTab = (tab: InstTab) => {
     setActiveTab(tab);

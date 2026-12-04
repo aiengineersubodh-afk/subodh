@@ -101,41 +101,55 @@ function StudentDashboardContent({
   const loadDashboardData = async () => {
     setLoadingData(true);
     try {
-      const [appsRes, pubRes, savedRes] = await Promise.all([
+      const [appsRes, savedRes] = await Promise.all([
         fetch("/api/applications"),
-        fetch("/api/public"),
         fetch("/api/saved-scholars"),
       ]);
-      const appsJson = await appsRes.json();
-      const pubJson = await pubRes.json();
-      const savedJson = await savedRes.json();
+      const [appsJson, savedJson] = await Promise.all([
+        appsRes.json(),
+        savedRes.json(),
+      ]);
 
       setApplications(appsJson.applications || []);
       const savedIds: string[] = savedJson.savedScholarIds || [];
-      const allScholars: EnrichedScholar[] = pubJson.scholars || [];
-      setSavedScholars(
-        allScholars.filter((s) => savedIds.includes(s.scholar.id))
-      );
+      // Render essential applications immediately; fetch only bookmarked scholars if any exist
+      setLoadingData(false);
+
+      if (savedIds.length > 0) {
+        const pubRes = await fetch(
+          `/api/public?scope=saved&ids=${encodeURIComponent(savedIds.join(","))}`
+        );
+        if (pubRes.ok) {
+          const pubJson = await pubRes.json();
+          setSavedScholars(pubJson.scholars || []);
+        }
+      } else {
+        setSavedScholars([]);
+      }
     } finally {
       setLoadingData(false);
     }
   };
 
+  const sessionUserId = session?.user?.id;
+  const sessionUserRole = session?.user?.role;
+  const sessionOnboarded = session?.user?.onboarding_completed;
+
   useEffect(() => {
     if (!authLoading) {
-      if (!session) {
+      if (!sessionUserId) {
         router.push("/login");
-      } else if (session.user.role === "scholar") {
+      } else if (sessionUserRole === "scholar") {
         router.push("/dashboard/scholar");
-      } else if (session.user.role === "admin") {
+      } else if (sessionUserRole === "admin") {
         router.push("/admin");
-      } else if (!session.user.onboarding_completed) {
+      } else if (!sessionOnboarded) {
         router.push("/onboarding/student");
       } else {
         loadDashboardData();
       }
     }
-  }, [authLoading, session, router]);
+  }, [authLoading, sessionUserId, sessionUserRole, sessionOnboarded, router]);
 
   const handleWithdraw = async (applicationId: string) => {
     if (

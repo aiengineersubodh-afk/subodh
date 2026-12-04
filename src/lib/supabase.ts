@@ -1,9 +1,22 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
+export interface SupabaseHealthStatus {
+  configured: boolean;
+  connected: boolean;
+  tablesReady: boolean;
+  message: string;
+}
+
 let _cachedClient: SupabaseClient | null = null;
 let _cachedServiceClient: SupabaseClient | null = null;
-let _tablesAvailable: boolean | null = null;
+let _cachedHealth: SupabaseHealthStatus | null = null;
 let _lastHealthCheck = 0;
+let _inflightHealthCheck: Promise<SupabaseHealthStatus> | null = null;
+
+// Cache health status for 5 minutes to prevent repetitive WAN probes
+const HEALTH_CACHE_TTL_MS = 5 * 60 * 1000;
+// Hard network timeout so an unreachable/paused Supabase instance never stalls requests for 7-15s
+const HEALTH_TIMEOUT_MS = 1500;
 
 export function isSupabaseConfigured(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -51,14 +64,9 @@ export function getSupabaseServiceClient(): SupabaseClient | null {
 
 /**
  * Checks if the Supabase database tables have been migrated and are reachable.
- * Caches the result for 60 seconds to avoid repetitive network overhead.
+ * Enforces a strict 1.5s timeout, deduplicates concurrent probes, and caches for 5 minutes.
  */
-export async function checkSupabaseHealth(): Promise<{
-  configured: boolean;
-  connected: boolean;
-  tablesReady: boolean;
-  message: string;
-}> {
+export async function checkSupabaseHealth(): Promise<SupabaseHealthStatus> {
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
@@ -69,15 +77,12 @@ export async function checkSupabaseHealth(): Promise<{
   }
 
   const now = Date.now();
-  if (_tablesAvailable !== null && now - _lastHealthCheck < 60000) {
-    return {
-      configured: true,
-      connected: true,
-      tablesReady: _tablesAvailable,
-      message: _tablesAvailable
-        ? "Supabase PostgreSQL connected and schema ready."
-        : "Supabase connection active, but schema migration 002 is pending.",
-    };
+  if (_cachedHealth && now - _lastHealthCheck < HEALTH_CACHE_TTL_MS) {
+    return _cachedHealth;
+  }
+
+  if (_inflightHealthCheck) {
+    return _inflightHealthCheck;
   }
 
   const client = getSupabaseServiceClient() || getSupabaseClient();
@@ -90,40 +95,85 @@ export async function checkSupabaseHealth(): Promise<{
     };
   }
 
-  try {
-    const { data, error } = await client
-      .from("academic_domains")
-      .select("id")
-      .limit(1);
+  _inflightHealthCheck = (async (): Promise<SupabaseHealthStatus> => {
+    try {
+      const probePromise = client
+        .from("academic_domains")
+        .select("id")
+        .limit(1);
 
-    _lastHealthCheck = now;
-    if (error) {
-      _tablesAvailable = false;
-      return {
+      const timeoutPromise = new Promise<{ error: { message: string } }>((resolve) => {
+        setTimeout(() => {
+          resolve({ error: { message: `Health check timed out after ${HEALTH_TIMEOUT_MS}ms` } });
+        }, HEALTH_TIMEOUT_MS);
+      });
+
+      const result = (await Promise.race([probePromise, timeoutPromise])) as {
+        error?: { message: string } | null;
+      };
+
+      _lastHealthCheck = Date.now();
+      if (result?.error) {
+        _cachedHealth = {
+          configured: true,
+          connected: false,
+          tablesReady: false,
+          message: `Supabase unavailable or tables not initialized: ${result.error.message}`,
+        };
+        return _cachedHealth;
+      }
+
+      _cachedHealth = {
         configured: true,
         connected: true,
-        tablesReady: false,
-        message: `Connected to Supabase, but tables not yet initialized: ${error.message}`,
+        tablesReady: true,
+        message: "Supabase PostgreSQL connected and operational.",
       };
+      return _cachedHealth;
+    } catch (err: unknown) {
+      _lastHealthCheck = Date.now();
+      _cachedHealth = {
+        configured: true,
+        connected: false,
+        tablesReady: false,
+        message: `Failed to reach Supabase: ${err instanceof Error ? err.message : String(err)}`,
+      };
+      return _cachedHealth;
+    } finally {
+      _inflightHealthCheck = null;
     }
+  })();
 
-    _tablesAvailable = true;
+  return _inflightHealthCheck;
+}
+
+/**
+ * Non-blocking cached health accessor for latency-critical routes like /api/auth/me.
+ * Returns the last known health state immediately (< 0.1ms) and triggers a background
+ * refresh if the cache is empty or expired.
+ */
+export function getCachedSupabaseHealth(): SupabaseHealthStatus {
+  if (!isSupabaseConfigured()) {
     return {
-      configured: true,
-      connected: true,
-      tablesReady: true,
-      message: "Supabase PostgreSQL connected and operational.",
+      configured: false,
+      connected: false,
+      tablesReady: false,
+      message: "Supabase credentials are not configured in environment.",
     };
-  } catch (err: unknown) {
-    _tablesAvailable = false;
-    _lastHealthCheck = now;
-    return {
+  }
+
+  const now = Date.now();
+  if (!_cachedHealth || now - _lastHealthCheck >= HEALTH_CACHE_TTL_MS) {
+    // Refresh in background without blocking the HTTP response
+    void checkSupabaseHealth();
+  }
+
+  return (
+    _cachedHealth || {
       configured: true,
       connected: false,
       tablesReady: false,
-      message: `Failed to reach Supabase: ${err instanceof Error ? err.message : String(err)}`,
-    };
-  }
+      message: "Checking Supabase connectivity in background (local persistent store active).",
+    }
+  );
 }
-
-

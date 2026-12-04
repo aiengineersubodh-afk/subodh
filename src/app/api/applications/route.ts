@@ -62,7 +62,8 @@ function formatAudienceLabels(audiences: TargetAudienceRole[]): string {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await getSessionContext();
+  const db = readDb();
+  const session = await getSessionContext(db);
   if (!session) {
     return NextResponse.json(
       { error: "Authentication required." },
@@ -74,10 +75,10 @@ export async function GET(req: NextRequest) {
   const internshipId = searchParams.get("internshipId");
   const scope = searchParams.get("scope");
 
-  const allEnriched = getEnrichedApplications();
+  const allEnriched = getEnrichedApplications(db);
 
   if (session.user.role === "student") {
-    const byInternshipId = getStudentApplicationMap(session.user.id);
+    const byInternshipId = getStudentApplicationMap(session.user.id, db);
     const mine = allEnriched
       .filter(
         (item) =>

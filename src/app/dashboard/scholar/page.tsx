@@ -141,12 +141,13 @@ function ScholarDashboardContent({ initialTab = "overview" }: { initialTab?: Sch
       const [intRes, appRes, pubRes] = await Promise.all([
         fetch("/api/internships"),
         fetch("/api/applications"),
-        fetch("/api/public"),
-        refreshSession(),
+        fetch("/api/public?scope=taxonomy"),
       ]);
-      const intJson = await intRes.json();
-      const appJson = await appRes.json();
-      const pubJson = await pubRes.json();
+      const [intJson, appJson, pubJson] = await Promise.all([
+        intRes.json(),
+        appRes.json(),
+        pubRes.json(),
+      ]);
 
       setInternships(intJson.internships || []);
       setApplications(appJson.applications || []);
@@ -157,21 +158,25 @@ function ScholarDashboardContent({ initialTab = "overview" }: { initialTab?: Sch
     }
   };
 
+  const sessionUserId = session?.user?.id;
+  const sessionUserRole = session?.user?.role;
+  const sessionOnboarded = session?.user?.onboarding_completed;
+
   useEffect(() => {
     if (!authLoading) {
-      if (!session) {
+      if (!sessionUserId) {
         router.push("/login");
-      } else if (session.user.role === "student") {
+      } else if (sessionUserRole === "student") {
         router.push("/dashboard/student");
-      } else if (session.user.role === "admin") {
+      } else if (sessionUserRole === "admin") {
         router.push("/admin");
-      } else if (!session.user.onboarding_completed) {
+      } else if (!sessionOnboarded) {
         router.push("/onboarding/scholar");
       } else {
         loadScholarData();
       }
     }
-  }, [authLoading, session, router]);
+  }, [authLoading, sessionUserId, sessionUserRole, sessionOnboarded, router]);
 
   const openCreateInternshipModal = () => {
     setEditingInternship(null);

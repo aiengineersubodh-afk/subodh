@@ -46,7 +46,7 @@ export default function InstitutionOnboardingPage() {
     async function load() {
       try {
         const [pubRes, instRes] = await Promise.all([
-          fetch("/api/public"),
+          fetch("/api/public?scope=taxonomy"),
           fetch("/api/onboarding/institution"),
         ]);
         if (pubRes.ok) {

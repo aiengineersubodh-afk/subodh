@@ -201,9 +201,9 @@ export default function ScholarOnboardingPage() {
     }
   }, [authLoading, session, router]);
 
-  // Load domains and specializations
+  // Load domains and specializations (lightweight taxonomy scope)
   useEffect(() => {
-    fetch("/api/public")
+    fetch("/api/public?scope=taxonomy")
       .then((r) => r.json())
       .then((d) => {
         const fetchedDomains: AcademicDomain[] = d.domains || [];

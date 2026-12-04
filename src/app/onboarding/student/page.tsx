@@ -137,9 +137,9 @@ export default function StudentOnboardingPage() {
     return getAcademicInterestSuggestions(domainId, specializationId);
   }, [domainId, specializationId]);
 
-  // Load Academic Domains & Specializations
+  // Load Academic Domains & Specializations (lightweight taxonomy scope)
   useEffect(() => {
-    fetch("/api/public")
+    fetch("/api/public?scope=taxonomy")
       .then((r) => r.json())
       .then((d) => {
         setDomains(d.domains || []);

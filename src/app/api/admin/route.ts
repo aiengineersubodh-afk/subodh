@@ -29,7 +29,9 @@ import {
 } from "@/types/database";
 
 export async function GET() {
-  const session = await getSessionContext();
+  const t0 = performance.now();
+  const db = readDb();
+  const session = await getSessionContext(db);
   if (!session || session.user.role !== "admin") {
     return NextResponse.json(
       { error: "Unauthorized: Administrator access required." },
@@ -37,15 +39,36 @@ export async function GET() {
     );
   }
 
-  const db = readDb();
   const activeProfiles = db.profiles.filter((p) => !p.deleted_at);
+
+  // Single-pass O(N) maps to eliminate O(N*M) scans across student/institution/admin lookups
+  const studentProfileByUserId = new Map(
+    db.student_profiles.map((s) => [s.profile_id, s])
+  );
+  const appCountByStudentId = new Map<string, number>();
+  for (const a of db.internship_applications) {
+    appCountByStudentId.set(
+      a.student_profile_id,
+      (appCountByStudentId.get(a.student_profile_id) || 0) + 1
+    );
+  }
+  const oppCountByInstId = new Map<string, number>();
+  for (const op of db.internships) {
+    if (op.institution_id) {
+      oppCountByInstId.set(
+        op.institution_id,
+        (oppCountByInstId.get(op.institution_id) || 0) + 1
+      );
+    }
+  }
+  const adminRoleByUserId = new Map(
+    db.admin_roles.map((r) => [r.profile_id, r])
+  );
 
   const students = activeProfiles
     .filter((p) => p.role === "student")
     .map((profile) => {
-      const studentProfile = db.student_profiles.find(
-        (s) => s.profile_id === profile.id
-      );
+      const studentProfile = studentProfileByUserId.get(profile.id);
       const subscription = getActiveStudentSubscription(db, profile.id);
       const isPremium = hasActivePremiumAccess(db, profile.id, "student");
       return {
@@ -53,13 +76,13 @@ export async function GET() {
         studentProfile,
         subscription,
         isPremium,
-        applicationsCount: db.internship_applications.filter(
-          (a) => studentProfile && a.student_profile_id === studentProfile.id
-        ).length,
+        applicationsCount: studentProfile
+          ? appCountByStudentId.get(studentProfile.id) || 0
+          : 0,
       };
     });
 
-  const scholars = getEnrichedScholars(false).map((item) => ({
+  const scholars = getEnrichedScholars(false, db).map((item) => ({
     ...item,
     profile: sanitizeProfile(item.profile),
   }));
@@ -78,19 +101,19 @@ export async function GET() {
         profile: sanitizeProfile(profile),
         institution: institution || null,
         opportunitiesCount: institution
-          ? db.internships.filter((op) => op.institution_id === institution.id).length
+          ? oppCountByInstId.get(institution.id) || 0
           : 0,
       };
     });
 
-  const internships = getEnrichedInternships(false);
-  const applications = getEnrichedApplications();
+  const internships = getEnrichedInternships(false, db);
+  const applications = getEnrichedApplications(db);
 
   const admins = activeProfiles
     .filter((p) => p.role === "admin")
     .map((profile) => ({
       profile: sanitizeProfile(profile),
-      adminRole: db.admin_roles.find((r) => r.profile_id === profile.id),
+      adminRole: adminRoleByUserId.get(profile.id),
     }));
 
   const premiumMembersCount = (db.user_subscriptions || []).filter(
@@ -180,6 +203,10 @@ export async function GET() {
     knowledgeArticles: db.knowledge_articles || [],
     platformReports: db.platform_reports || [],
     successStories: db.success_stories || [],
+  }, {
+    headers: {
+      "X-Starsky-Timing": `admin=${(performance.now() - t0).toFixed(1)}ms`,
+    },
   });
 }
 

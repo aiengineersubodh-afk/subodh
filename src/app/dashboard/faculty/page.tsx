@@ -151,7 +151,7 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
       const [intRes, appRes, pubRes] = await Promise.all([
         fetch("/api/internships"),
         fetch("/api/applications"),
-        fetch("/api/public"),
+        fetch("/api/public?scope=taxonomy"),
       ]);
 
       if (intRes.ok) {
@@ -175,11 +175,12 @@ function FacultyDashboardContent({ initialTab = "overview" }: { initialTab?: Fac
     }
   };
 
+  const sessionUserId = session?.user?.id;
   useEffect(() => {
-    if (session) {
+    if (sessionUserId) {
       loadDashboardData();
     }
-  }, [session]);
+  }, [sessionUserId]);
 
   // Open Create Opportunity Modal
   const handleOpenCreateModal = (defaultType?: string | React.MouseEvent) => {

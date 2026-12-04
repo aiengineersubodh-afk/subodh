@@ -148,7 +148,7 @@ export default function FacultyOnboardingPage() {
     async function loadData() {
       try {
         const [pubRes, facRes] = await Promise.all([
-          fetch("/api/public"),
+          fetch("/api/public?scope=taxonomy"),
           fetch("/api/onboarding/faculty"),
         ]);
 

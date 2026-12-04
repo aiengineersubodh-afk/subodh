@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import {
   AccountRole,
   AdminRoleRecord,
+  DatabaseStore,
   Institution,
   InstitutionMember,
   PhdScholarProfile,
@@ -78,7 +79,7 @@ export interface SessionContext {
   unreadNotificationsCount: number;
 }
 
-export async function getSessionContext(): Promise<SessionContext | null> {
+export async function getSessionContext(existingDb?: DatabaseStore): Promise<SessionContext | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
@@ -86,7 +87,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
   const payload = verifySignedToken(token);
   if (!payload) return null;
 
-  const db = readDb();
+  const db = existingDb || readDb();
   const profile = db.profiles.find(
     (p) => p.id === payload.profileId && !p.deleted_at && p.status === "active"
   );

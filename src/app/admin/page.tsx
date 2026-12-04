@@ -285,15 +285,18 @@ function AdminPanelContent() {
     if (s) setSection(s);
   }, [searchParams]);
 
+  const sessionUserId = session?.user?.id;
+  const sessionUserRole = session?.user?.role;
+
   useEffect(() => {
     if (!authLoading) {
-      if (!session || session.user.role !== "admin") {
+      if (!sessionUserId || sessionUserRole !== "admin") {
         router.push("/admin/login");
       } else {
         fetchAdminData();
       }
     }
-  }, [authLoading, session, router]);
+  }, [authLoading, sessionUserId, sessionUserRole, router]);
 
   const callAdminAction = async (
     action: string,

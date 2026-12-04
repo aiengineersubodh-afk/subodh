@@ -5,10 +5,14 @@ import { createSignedToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { ensureAdminBootstrapped, syncAdminToSupabaseAuth } from "@/lib/admin-bootstrap";
 
+const SUPABASE_AUTH_TIMEOUT_MS = 2000;
+
 export async function POST(req: NextRequest) {
+  const tStart = performance.now();
   try {
     const body = await req.json();
     const parsed = loginSchema.safeParse(body);
+    const tValidate = performance.now();
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message || "Invalid login credentials." },
@@ -18,30 +22,29 @@ export async function POST(req: NextRequest) {
 
     const { email, password } = parsed.data;
     const isAdminPortal = Boolean(body.adminPortal);
+    const normalizedEmail = email.trim().toLowerCase();
 
     const db = readDb();
     let profile = db.profiles.find(
-      (p) => p.email.toLowerCase() === email.toLowerCase() && !p.deleted_at
+      (p) => p.email.toLowerCase() === normalizedEmail && !p.deleted_at
     );
 
     let authPassed = false;
 
-    // Check environment-configured Admin credentials bootstrap & authentication
+    // 1. Check environment-configured Admin credentials bootstrap & authentication
     const envAdminEmail = process.env.STARSKY_ADMIN_EMAIL?.trim();
     const envAdminPassword = process.env.STARSKY_ADMIN_PASSWORD?.trim();
 
     if (
       envAdminEmail &&
       envAdminPassword &&
-      email.trim().toLowerCase() === envAdminEmail.toLowerCase() &&
+      normalizedEmail === envAdminEmail.toLowerCase() &&
       (password === envAdminPassword || password.trim() === envAdminPassword)
     ) {
-      // 1. Guarantee Admin is bootstrapped and up-to-date in database store
       if (ensureAdminBootstrapped(db)) {
         writeDb(db);
       }
 
-      // Re-fetch profile to ensure accurate state
       profile =
         db.profiles.find(
           (p) => p.email.toLowerCase() === envAdminEmail.toLowerCase() && !p.deleted_at
@@ -50,48 +53,18 @@ export async function POST(req: NextRequest) {
       if (profile) {
         authPassed = true;
 
-        // Sync to Supabase Auth in background if Supabase is active
         if (isSupabaseConfigured()) {
-          syncAdminToSupabaseAuth(
+          void syncAdminToSupabaseAuth(
             envAdminEmail,
             envAdminPassword,
             profile.id,
             profile.full_name
-          ).catch((e) => {
-            console.warn(
-              "[Admin Supabase Sync Background]",
-              e instanceof Error ? e.message : String(e)
-            );
-          });
+          ).catch(() => {});
         }
       }
     }
 
-    // 1. Try Supabase Auth verification if configured (for non-env-admin or general accounts)
-    if (!authPassed && isSupabaseConfigured()) {
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        try {
-          const { error: supaErr } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-          });
-          if (!supaErr) {
-            authPassed = true;
-          }
-        } catch {
-          // fallback to local password verification
-        }
-      }
-    }
-
-    // 2. Fallback to Local Password Hash Verification
-    if (!authPassed) {
-      if (profile && profile.password_hash === hashPassword(password)) {
-        authPassed = true;
-      }
-    }
-
+    // Fail fast if no account exists — avoid wasting a remote Supabase call for unknown emails
     if (!profile) {
       return NextResponse.json(
         {
@@ -103,6 +76,34 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       );
     }
+
+    // 2. Local HMAC-SHA256 Password Verification FIRST (<0.1ms)
+    if (!authPassed && profile.password_hash === hashPassword(password)) {
+      authPassed = true;
+    }
+
+    // 3. Fallback to Supabase Auth ONLY if local hash did not match (with strict 2s timeout)
+    if (!authPassed && isSupabaseConfigured()) {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        try {
+          const authPromise = supabase.auth.signInWithPassword({ email, password });
+          const timeoutPromise = new Promise<{ error: Error }>((resolve) => {
+            setTimeout(() => resolve({ error: new Error("timeout") }), SUPABASE_AUTH_TIMEOUT_MS);
+          });
+          const result = (await Promise.race([authPromise, timeoutPromise])) as {
+            error?: unknown;
+          };
+          if (!result?.error) {
+            authPassed = true;
+          }
+        } catch {
+          // Local verification already rejected
+        }
+      }
+    }
+
+    const tAuth = performance.now();
 
     if (!authPassed) {
       return NextResponse.json(
@@ -142,6 +143,7 @@ export async function POST(req: NextRequest) {
       details: `${profile.full_name} (${profile.role}) signed in.`,
     });
     writeDb(db);
+    const tWrite = performance.now();
 
     const token = createSignedToken(profile.id, profile.role);
     const requestedRedirect =
@@ -203,10 +205,23 @@ export async function POST(req: NextRequest) {
     const rememberMe = Boolean(parsed.data.remember_me);
     const maxAge = rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24 * 7;
 
-    const res = NextResponse.json({
-      user: sanitizeProfile(profile),
-      redirectUrl,
-    });
+    const timingHeader = `validate=${(tValidate - tStart).toFixed(1)}ms, auth=${(
+      tAuth - tValidate
+    ).toFixed(1)}ms, write=${(tWrite - tAuth).toFixed(1)}ms, total=${(
+      performance.now() - tStart
+    ).toFixed(1)}ms`;
+
+    const res = NextResponse.json(
+      {
+        user: sanitizeProfile(profile),
+        redirectUrl,
+      },
+      {
+        headers: {
+          "X-Starsky-Timing": timingHeader,
+        },
+      }
+    );
 
     res.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
@@ -218,11 +233,10 @@ export async function POST(req: NextRequest) {
 
     return res;
   } catch (err) {
-    console.error("Login error:", err);
+    console.error("[STARSKY Login Error]", err instanceof Error ? err.message : "Unexpected error");
     return NextResponse.json(
       { error: "An unexpected server error occurred during login." },
       { status: 500 }
     );
   }
 }
-
