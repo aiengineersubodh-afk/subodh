@@ -2386,6 +2386,56 @@ function ensureDbMigrations(store: DatabaseStore): DatabaseStore {
     mutated = true;
   }
 
+  // Assessment Center additive collections (zero mutation of existing collections)
+  if (!Array.isArray(store.assessments)) {
+    store.assessments = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_versions)) {
+    store.assessment_versions = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_sections)) {
+    store.assessment_sections = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_questions)) {
+    store.assessment_questions = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_options)) {
+    store.assessment_options = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_assignments)) {
+    store.assessment_assignments = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_attempts)) {
+    store.assessment_attempts = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_answers)) {
+    store.assessment_answers = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_events)) {
+    store.assessment_events = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_results)) {
+    store.assessment_results = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_reviews)) {
+    store.assessment_reviews = [];
+    mutated = true;
+  }
+  if (!Array.isArray(store.assessment_question_bank)) {
+    store.assessment_question_bank = [];
+    mutated = true;
+  }
+
   if (store.website_settings) {
     if (store.website_settings.enable_premium_system === undefined) {
       store.website_settings.enable_premium_system = true;
@@ -2440,6 +2490,24 @@ let _dbCache: DbMemoryCache | null = null;
 
 export function invalidateDbCache(): void {
   _dbCache = null;
+}
+
+// Serialized async write queue to prevent lost updates under concurrent requests
+// (e.g., concurrent exam starts, autosaves, submissions, or publishes).
+let _dbMutationQueue: Promise<unknown> = Promise.resolve();
+
+export async function withDbLock<T>(fn: () => Promise<T> | T): Promise<T> {
+  const prev = _dbMutationQueue;
+  let release!: () => void;
+  _dbMutationQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 export function readDb(): DatabaseStore {

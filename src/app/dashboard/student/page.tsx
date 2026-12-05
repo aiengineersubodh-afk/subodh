@@ -303,6 +303,19 @@ function StudentDashboardContent({
                 </button>
 
                 <Link
+                  href="/dashboard/student/assessments"
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#666666] hover:bg-[#EFF6FF] hover:text-[#2563EB] transition-colors"
+                >
+                  <span className="flex items-center gap-3">
+                    <FileText className="w-4 h-4 text-[#2563EB]" />
+                    <span>Assessment Center</span>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">
+                    Exams
+                  </span>
+                </Link>
+
+                <Link
                   href="/explore"
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#666666] hover:bg-[#F7F8FA] hover:text-[#202124] transition-colors"
                 >

@@ -124,10 +124,11 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 5. Protected Website Pages (Scholars, Dashboards, Admin, Onboarding)
+  // 5. Protected Website Pages (Scholars, Dashboards, Admin, Onboarding, Assessments)
   const isProtectedPage =
     pathname.startsWith("/scholars") ||
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/assessments") ||
     (pathname.startsWith("/admin") && pathname !== "/admin/login") ||
     pathname.startsWith("/onboarding");
 

@@ -576,6 +576,13 @@ function InstitutionDashboardContent() {
                 ))}
               </select>
             )}
+            <Link
+              href="/dashboard/institution/assessments"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+            >
+              <Award className="w-4 h-4" />
+              <span>Assessment Center</span>
+            </Link>
             <button
               type="button"
               onClick={handleExportCSV}

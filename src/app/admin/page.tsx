@@ -93,7 +93,8 @@ type AdminSection =
   | "announcements"
   | "settings"
   | "admins"
-  | "logs";
+  | "logs"
+  | "assessments";
 
 interface AdminPayload {
   overview: {
@@ -118,6 +119,10 @@ interface AdminPayload {
     totalInstitutions?: number;
     totalEnquiries?: number;
     totalArticles?: number;
+    totalAssessments?: number;
+    activeAssessments?: number;
+    totalAssessmentAttempts?: number;
+    reportedAssessments?: number;
     totalMilestones?: number;
     totalPlatformReports?: number;
   };
@@ -161,6 +166,8 @@ interface AdminPayload {
   knowledgeArticles?: KnowledgeArticle[];
   platformReports?: PlatformReport[];
   successStories?: SuccessStory[];
+  assessments?: any[];
+  assessmentEvents?: any[];
 }
 
 function AdminPanelContent() {
@@ -434,6 +441,7 @@ function AdminPanelContent() {
     { id: "settings", label: "21. System Settings", icon: <Settings className="w-4 h-4" /> },
     { id: "admins", label: "22. Administrators", icon: <ShieldCheck className="w-4 h-4" /> },
     { id: "logs", label: "23. Audit Logs", icon: <Activity className="w-4 h-4" /> },
+    { id: "assessments", label: "24. Assessment Center", icon: <FileText className="w-4 h-4" /> },
   ];
 
   const ov = data.overview;
@@ -3730,6 +3738,215 @@ function AdminPanelContent() {
                           </div>
                           <span className="text-[11px] text-[#666666] shrink-0">
                             {new Date(tx.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 24. ASSESSMENT CENTER MANAGEMENT */}
+            {section === "assessments" && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
+                    Examination Governance &amp; Moderation
+                  </span>
+                  <h2 className="text-xl font-extrabold text-[#202124] mt-0.5">
+                    STARSKY Assessment Management
+                  </h2>
+                  <p className="text-xs text-[#666666] mt-1">
+                    Monitor all Faculty, PhD Scholar, and Institutional assessments, review reported tests, suspend violating examinations, and inspect examination audit logs.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div className="bg-white p-4 rounded-xl border border-[#E5E7EB]">
+                    <span className="text-[11px] font-bold uppercase text-[#666666]">Total Assessments</span>
+                    <p className="text-2xl font-extrabold text-[#202124] mt-1">
+                      {ov.totalAssessments ?? (data.assessments?.length || 0)}
+                    </p>
+                  </div>
+                  <div className="bg-white p-4 rounded-xl border border-[#E5E7EB]">
+                    <span className="text-[11px] font-bold uppercase text-[#666666]">Active Now</span>
+                    <p className="text-2xl font-extrabold text-emerald-600 mt-1">
+                      {ov.activeAssessments ?? 0}
+                    </p>
+                  </div>
+                  <div className="bg-white p-4 rounded-xl border border-[#E5E7EB]">
+                    <span className="text-[11px] font-bold uppercase text-[#666666]">Total Attempts</span>
+                    <p className="text-2xl font-extrabold text-[#2563EB] mt-1">
+                      {ov.totalAssessmentAttempts ?? 0}
+                    </p>
+                  </div>
+                  <div className="bg-white p-4 rounded-xl border border-[#E5E7EB]">
+                    <span className="text-[11px] font-bold uppercase text-[#666666]">Pending Reports</span>
+                    <p className="text-2xl font-extrabold text-rose-600 mt-1">
+                      {ov.reportedAssessments ?? 0}
+                    </p>
+                  </div>
+                </div>
+
+                {/* All Assessments Table */}
+                <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-4">
+                  <h3 className="text-base font-bold text-[#202124]">
+                    All Platform Assessments ({data.assessments?.length || 0})
+                  </h3>
+                  {(data.assessments || []).length === 0 ? (
+                    <p className="text-xs text-[#666666]">No assessments have been created yet.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-[#F7F8FA] text-[#666666] uppercase border-b border-[#E5E7EB]">
+                          <tr>
+                            <th className="p-3">Title &amp; Category</th>
+                            <th className="p-3">Creator</th>
+                            <th className="p-3">Status</th>
+                            <th className="p-3">Assigned / Submitted</th>
+                            <th className="p-3">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E5E7EB]">
+                          {(data.assessments || []).map((a: any) => (
+                            <tr key={a.id}>
+                              <td className="p-3">
+                                <div className="font-bold text-[#202124]">{a.title}</div>
+                                <div className="text-[#666666]">
+                                  {a.assessment_type} • {a.security_mode} mode
+                                </div>
+                              </td>
+                              <td className="p-3">
+                                <div className="font-semibold text-[#202124]">{a.creator_name}</div>
+                                <div className="text-[#666666] capitalize">{a.creator_type}</div>
+                              </td>
+                              <td className="p-3">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold capitalize ${
+                                    a.effective_status === "suspended"
+                                      ? "bg-rose-100 text-rose-700"
+                                      : a.effective_status === "active"
+                                      ? "bg-emerald-100 text-emerald-700"
+                                      : "bg-slate-100 text-slate-700"
+                                  }`}
+                                >
+                                  {a.effective_status}
+                                </span>
+                              </td>
+                              <td className="p-3">
+                                {a.assigned_count || 0} assigned / {a.submitted_count || 0} submitted
+                              </td>
+                              <td className="p-3">
+                                {a.status === "suspended" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      callAdminAction(
+                                        "unsuspend_assessment",
+                                        { assessmentId: a.id },
+                                        `Restored assessment "${a.title}".`
+                                      )
+                                    }
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold"
+                                  >
+                                    Restore
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      callAdminAction(
+                                        "suspend_assessment",
+                                        {
+                                          assessmentId: a.id,
+                                          reason: "Policy or academic integrity review by admin.",
+                                        },
+                                        `Suspended assessment "${a.title}".`
+                                      )
+                                    }
+                                    className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold"
+                                  >
+                                    Suspend
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Reported Assessments */}
+                <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-3">
+                  <h3 className="text-base font-bold text-[#202124]">Reported Assessments</h3>
+                  {(data.platformReports || []).filter((r) => r.entity_type === "assessment").length === 0 ? (
+                    <p className="text-xs text-[#666666]">No assessment reports submitted.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {(data.platformReports || [])
+                        .filter((r) => r.entity_type === "assessment")
+                        .map((r) => (
+                          <div
+                            key={r.id}
+                            className="p-3.5 rounded-xl bg-[#F7F8FA] border border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3 text-xs"
+                          >
+                            <div>
+                              <div className="font-bold text-[#202124]">
+                                {r.reason} (Assessment ID: {r.entity_id})
+                              </div>
+                              <p className="text-[#666666] mt-0.5">{r.details}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded bg-white border text-[11px] font-bold capitalize">
+                                {r.status}
+                              </span>
+                              {r.status === "pending" && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    callAdminAction(
+                                      "resolve_platform_report",
+                                      { reportId: r.id, status: "resolved" },
+                                      "Assessment report marked resolved."
+                                    )
+                                  }
+                                  className="px-3 py-1 rounded-lg bg-[#2563EB] text-white font-semibold"
+                                >
+                                  Resolve
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Examination Audit Logs */}
+                <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-3">
+                  <h3 className="text-base font-bold text-[#202124]">
+                    Examination Audit Log ({data.assessmentEvents?.length || 0})
+                  </h3>
+                  {(data.assessmentEvents || []).length === 0 ? (
+                    <p className="text-xs text-[#666666]">No examination audit events recorded yet.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-80 overflow-y-auto">
+                      {(data.assessmentEvents || []).slice(0, 40).map((evt: any) => (
+                        <div
+                          key={evt.id}
+                          className="p-3 rounded-lg bg-[#F7F8FA] border border-[#E5E7EB] flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div>
+                            <span className="px-2 py-0.5 rounded bg-blue-50 text-[#2563EB] font-bold text-[10px] uppercase mr-2">
+                              {evt.event_type}
+                            </span>
+                            <span className="text-[#202124]">{evt.details}</span>
+                          </div>
+                          <span className="text-[11px] text-[#666666] shrink-0">
+                            {new Date(evt.created_at).toLocaleString()}
                           </span>
                         </div>
                       ))}

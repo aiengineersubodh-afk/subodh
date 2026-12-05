@@ -27,6 +27,7 @@ import {
   UserSubscription,
   SuccessStory,
 } from "@/types/database";
+import { getEffectiveAssessmentStatus, recordAssessmentEvent } from "@/lib/assessments";
 
 export async function GET() {
   const t0 = performance.now();
@@ -166,6 +167,14 @@ export async function GET() {
       totalPlatformReports: (db.platform_reports || []).filter(
         (r) => r.status === "pending"
       ).length,
+      totalAssessments: (db.assessments || []).length,
+      activeAssessments: (db.assessments || []).filter(
+        (a) => getEffectiveAssessmentStatus(a) === "active"
+      ).length,
+      totalAssessmentAttempts: (db.assessment_attempts || []).length,
+      reportedAssessments: (db.platform_reports || []).filter(
+        (r) => r.entity_type === "assessment" && r.status === "pending"
+      ).length,
     },
     students,
     scholars,
@@ -203,6 +212,16 @@ export async function GET() {
     knowledgeArticles: db.knowledge_articles || [],
     platformReports: db.platform_reports || [],
     successStories: db.success_stories || [],
+    assessments: (db.assessments || []).map((a) => ({
+      ...a,
+      effective_status: getEffectiveAssessmentStatus(a),
+      assigned_count: (db.assessment_assignments || []).filter((x) => x.assessment_id === a.id).length,
+      attempts_count: (db.assessment_attempts || []).filter((x) => x.assessment_id === a.id).length,
+      submitted_count: (db.assessment_attempts || []).filter(
+        (x) => x.assessment_id === a.id && x.status !== "in_progress"
+      ).length,
+    })),
+    assessmentEvents: (db.assessment_events || []).slice(0, 100),
   }, {
     headers: {
       "X-Starsky-Timing": `admin=${(performance.now() - t0).toFixed(1)}ms`,
@@ -1593,6 +1612,77 @@ export async function POST(req: NextRequest) {
 
         writeDb(db);
         return NextResponse.json({ success: true, report });
+      }
+
+      case "suspend_assessment": {
+        if (!hasPermission("manage_assessments") && !hasPermission("manage_reports")) {
+          return NextResponse.json(
+            { error: "Insufficient admin permissions." },
+            { status: 403 }
+          );
+        }
+        const { assessmentId, reason } = payload || {};
+        const assessment = (db.assessments || []).find((a) => a.id === assessmentId);
+        if (!assessment) {
+          return NextResponse.json({ error: "Assessment not found." }, { status: 404 });
+        }
+        assessment.status = "suspended";
+        assessment.suspended_reason = String(reason || "Suspended by platform administrator.");
+        assessment.suspended_by = session.user.id;
+        assessment.suspended_at = now;
+        assessment.updated_at = now;
+
+        createNotification(db, {
+          recipient_profile_id: assessment.creator_profile_id,
+          title: `Assessment Suspended: ${assessment.title}`,
+          message: `Administrator suspended "${assessment.title}". Reason: ${assessment.suspended_reason}`,
+          type: "warning",
+        });
+
+        recordAssessmentEvent(db, {
+          assessment_id: assessment.id,
+          actor_profile_id: session.user.id,
+          actor_name: session.user.full_name,
+          actor_role: "admin",
+          event_type: "suspended",
+          details: `Admin suspended "${assessment.title}": ${assessment.suspended_reason}`,
+          alsoLogGlobalActivity: true,
+        });
+
+        writeDb(db);
+        return NextResponse.json({ success: true, assessment });
+      }
+
+      case "unsuspend_assessment": {
+        if (!hasPermission("manage_assessments") && !hasPermission("manage_reports")) {
+          return NextResponse.json(
+            { error: "Insufficient admin permissions." },
+            { status: 403 }
+          );
+        }
+        const { assessmentId } = payload || {};
+        const assessment = (db.assessments || []).find((a) => a.id === assessmentId);
+        if (!assessment) {
+          return NextResponse.json({ error: "Assessment not found." }, { status: 404 });
+        }
+        assessment.status = assessment.published_version_id ? "active" : "draft";
+        assessment.suspended_reason = undefined;
+        assessment.suspended_by = undefined;
+        assessment.suspended_at = undefined;
+        assessment.updated_at = now;
+
+        recordAssessmentEvent(db, {
+          assessment_id: assessment.id,
+          actor_profile_id: session.user.id,
+          actor_name: session.user.full_name,
+          actor_role: "admin",
+          event_type: "unsuspended",
+          details: `Admin restored "${assessment.title}" to ${assessment.status}.`,
+          alsoLogGlobalActivity: true,
+        });
+
+        writeDb(db);
+        return NextResponse.json({ success: true, assessment });
       }
 
       default:

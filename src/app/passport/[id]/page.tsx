@@ -423,6 +423,53 @@ export default function ResearchPassportPage() {
                 <p className="text-xs text-slate-500 italic">Publications list will appear here.</p>
               )}
             </div>
+
+            {/* Verified STARSKY Assessment Achievements */}
+            {passport.assessment_achievements && passport.assessment_achievements.length > 0 && (
+              <div className="bg-white p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-xs">
+                <h3 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Verified STARSKY Assessment Credentials</span>
+                </h3>
+                <div className="space-y-4">
+                  {passport.assessment_achievements.map((ach) => (
+                    <div
+                      key={ach.id}
+                      className="p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/40 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="font-bold text-slate-900 text-sm">{ach.assessment_title}</h4>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                          <CheckCircle2 className="w-3 h-3" /> Verified ({ach.percentage}%)
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                        <span>
+                          Issued by <strong>{ach.issuer_name}</strong>
+                          {ach.issuer_affiliation ? ` (${ach.issuer_affiliation})` : ""}
+                        </span>
+                        {ach.domain_name && <span>• {ach.domain_name}</span>}
+                        {ach.specialization_name && <span>• {ach.specialization_name}</span>}
+                        <span>• {ach.difficulty}</span>
+                        <span>• {new Date(ach.completed_at).toLocaleDateString()}</span>
+                      </div>
+                      {ach.skill_breakdown && ach.skill_breakdown.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {ach.skill_breakdown.map((sb, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-700"
+                            >
+                              {sb.topic}: {sb.accuracy}%
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Sidebar */}
